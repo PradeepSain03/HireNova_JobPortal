@@ -50,6 +50,25 @@ export const getCompany = async (req, res) => {
         console.log(error);
     }
 }
+
+export const getAllCompany = async (req, res) => {
+    try {
+    
+        const companies = await Company.find();
+        if (!companies) {
+            return res.status(404).json({
+                message: "Companies not found.",
+                success: false
+            })
+        }
+        return res.status(200).json({
+            companies,
+            success:true
+        })
+    } catch (error) {
+        console.log(error);
+    }
+}
 // get company by id
 export const getCompanyById = async (req, res) => {
     try {
