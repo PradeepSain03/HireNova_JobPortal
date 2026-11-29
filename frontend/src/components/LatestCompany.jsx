@@ -13,7 +13,7 @@ const LatestCompany = () => {
             <h1 className='text-4xl font-bold'><span className='text-[#6A38C2]'>Latest & Top </span> Companies</h1>
             <div className='grid grid-cols-3 gap-4 my-5'>
                 {
-                    allCompanies?.length <= 0 ? <span>No Company Available</span> : allCompanies?.slice(0,6).map((company) => <LatestJobCards key={company._id} company={company}/>)
+                    allCompanies?.length <= 0 ? <span>No Company Available</span> : allCompanies?.slice(0,6).map((company) => <LatestJobCards key={company._id} job={company}/>)
                 }
             </div>
         </div>
