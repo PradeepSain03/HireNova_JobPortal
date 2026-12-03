@@ -74,3 +74,38 @@
       @apply bg-background text-foreground;
     }
   }
+
+  @layer utilities {
+    .animate-category-marquee-forward {
+      animation: category-marquee-forward 24s linear infinite;
+    }
+
+    .animate-category-marquee-reverse {
+      animation: category-marquee-reverse 24s linear infinite;
+    }
+
+    @keyframes category-marquee-forward {
+      from {
+        transform: translateX(0);
+      }
+      to {
+        transform: translateX(-50%);
+      }
+    }
+
+    @keyframes category-marquee-reverse {
+      from {
+        transform: translateX(-50%);
+      }
+      to {
+        transform: translateX(0);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .animate-category-marquee-forward,
+      .animate-category-marquee-reverse {
+        animation: none;
+      }
+    }
+  }
