@@ -89,7 +89,7 @@ const UpdateProfileDialog = ({ open, setOpen }) => {
                                 />
                             </div>
                             <div className='grid grid-cols-4 items-center gap-4'>
-                                <Label htmlFor="email" className="text-right">Emai</Label>
+                                <Label htmlFor="email" className="text-right">Email</Label>
                                 <Input
                                     id="email"
                                     name="email"
@@ -100,7 +100,7 @@ const UpdateProfileDialog = ({ open, setOpen }) => {
                                 />
                             </div>
                             <div className='grid grid-cols-4 items-center gap-4'>
-                                <Label htmlFor="number" className="text-right">Numberr</Label>
+                                <Label htmlFor="number" className="text-right">Number</Label>
                                 <Input
                                     id="number"
                                     name="number"
@@ -110,7 +110,7 @@ const UpdateProfileDialog = ({ open, setOpen }) => {
                                 />
                             </div>
                             <div className='grid grid-cols-4 items-center gap-4'>
-                                <Label htmlFor="bio" className="text-right">Bioo</Label>
+                                <Label htmlFor="bio" className="text-right">Bio</Label>
                                 <Input
                                     id="bio"
                                     name="bio"
@@ -120,7 +120,7 @@ const UpdateProfileDialog = ({ open, setOpen }) => {
                                 />
                             </div>
                             <div className='grid grid-cols-4 items-center gap-4'>
-                                <Label htmlFor="skills" className="text-right">Skills</Label>
+                                <Label htmlFor="skills" className="text-right">Skill</Label>
                                 <Input
                                     id="skills"
                                     name="skills"
