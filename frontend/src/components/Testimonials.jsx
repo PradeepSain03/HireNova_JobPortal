@@ -9,8 +9,9 @@ const defaultTestimonials = [
     id: 1,
     name: "Sarah Johnson",
     designation: "Frontend Developer",
-    quote:
-      "Job Hunt made finding my dream role effortless. Within two weeks I had multiple interviews and landed an offer I loved.",
+    title: "Found my dream job in two weeks",
+    description:
+      "Job Hunt made job hunting effortless. I built my profile in minutes, got matched with great roles, and landed an offer from a top tech company. The process felt smooth from start to finish.",
     rating: 5,
     image: "https://randomuser.me/api/portraits/women/44.jpg",
   },
@@ -18,8 +19,9 @@ const defaultTestimonials = [
     id: 2,
     name: "Michael Chen",
     designation: "Product Manager",
-    quote:
-      "The quality of listings is incredible. Recruiters here are responsive, professional, and genuinely care about the right fit.",
+    title: "A career-changing opportunity",
+    description:
+      "After months of searching, Job Hunt connected me with a company that valued my skills. The interview prep tips and application tracking helped me land my first product role.",
     rating: 5,
     image: "https://randomuser.me/api/portraits/men/32.jpg",
   },
@@ -27,8 +29,9 @@ const defaultTestimonials = [
     id: 3,
     name: "Priya Sharma",
     designation: "UI/UX Designer",
-    quote:
-      "As a recruiter, I found amazing talent fast. The platform streamlines hiring and saves me hours every week.",
+    title: "From freelance to full-time",
+    description:
+      "I was underemployed for a while. Within a month on Job Hunt I had several interviews and secured a full-time design position with a great salary bump. Highly recommend it.",
     rating: 5,
     image: "https://randomuser.me/api/portraits/women/68.jpg",
   },
@@ -36,8 +39,9 @@ const defaultTestimonials = [
     id: 4,
     name: "David Wilson",
     designation: "Backend Engineer",
-    quote:
-      "Clean interface, great matches, and a real community. I recommend Job Hunt to everyone starting their job search.",
+    title: "Best recruiter experience I've had",
+    description:
+      "Recruiters on Job Hunt were responsive and honest. I got clear feedback, fast replies, and a role that matches my goals. My job search finally feels like it's working for me.",
     rating: 5,
     image: "https://randomuser.me/api/portraits/men/46.jpg",
   },
@@ -45,7 +49,11 @@ const defaultTestimonials = [
 
 /**
  * "Real stories, real success" testimonial carousel.
- * Reusable: pass your own `items`. Prev/next arrows + dots + autoplay.
+ * Horizontal 3-area layout:
+ *   Left   — heading + prev/next controller buttons
+ *   Center — rounded square profile image
+ *   Right  — 5-star rating, testimonial heading, description, name, designation
+ * Smooth carousel transitions + reusable testimonials.
  */
 const Testimonials = ({
   items = defaultTestimonials,
@@ -57,16 +65,13 @@ const Testimonials = ({
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
 
-  // Keep index in range if items change.
   useEffect(() => {
     setIndex((i) => (count ? i % count : 0));
   }, [count]);
 
-  const goTo = (i) => setIndex(((i % count) + count) % count);
-  const prev = () => goTo(index - 1);
-  const next = () => goTo(index + 1);
+  const prev = () => setIndex((i) => ((i - 1 + count) % count));
+  const next = () => setIndex((i) => (i + 1) % count);
 
-  // Autoplay (pauses on hover/focus, respects reduced motion via CSS).
   useEffect(() => {
     if (!autoPlay || paused || count <= 1) return undefined;
     const id = setInterval(() => setIndex((i) => (i + 1) % count), interval);
@@ -77,7 +82,7 @@ const Testimonials = ({
 
   return (
     <section
-      className={`mx-auto max-w-7xl px-4 py-16 sm:py-20 ${className}`}
+      className={`bg-white ${className}`}
       aria-roledescription="carousel"
       aria-label="Testimonials"
       onMouseEnter={() => setPaused(true)}
@@ -85,84 +90,69 @@ const Testimonials = ({
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
     >
-      {/* Header + navigation */}
-      <div className="mb-8 flex flex-col items-center gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <Heading
-          text="Real stories, "
-          subText="real success"
-          className="text-center sm:text-left"
-          subTextClassname="pl-1 text-[#6A38C2] sm:pl-2"
-          smallText="Hear from the people who found their next opportunity with us."
-        />
-
-        {count > 1 ? (
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={prev}
-              aria-label="Previous testimonial"
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#6A38C2] hover:bg-[#6A38C2] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A38C2] focus-visible:ring-offset-2"
-            >
-              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={next}
-              aria-label="Next testimonial"
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#6A38C2] hover:bg-[#6A38C2] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A38C2] focus-visible:ring-offset-2"
-            >
-              <ChevronRight className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
-        ) : null}
-      </div>
-
-      {/* Carousel */}
-      <div className="overflow-hidden" aria-live="polite">
-        <div
-          className="flex transition-transform duration-500 ease-out motion-reduce:transition-none"
-          style={{ transform: `translateX(-${index * 100}%)` }}
-        >
-          {items.map((item, i) => (
-            <div
-              key={item.id ?? item.name ?? i}
-              className="w-full shrink-0"
-              role="group"
-              aria-roledescription="slide"
-              aria-label={`${i + 1} of ${count}`}
-              aria-hidden={i !== index}
-            >
-              <Testimonial
-                image={item.image}
-                name={item.name}
-                designation={item.designation}
-                quote={item.quote}
-                rating={item.rating ?? 5}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Dots */}
-      {count > 1 ? (
-        <div className="mt-6 flex items-center justify-center gap-2">
-          {items.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => goTo(i)}
-              aria-label={`Go to testimonial ${i + 1}`}
-              aria-current={i === index ? "true" : undefined}
-              className={`h-2 rounded-full transition-all duration-300 ${
-                i === index
-                  ? "w-6 bg-[#6A38C2]"
-                  : "w-2 bg-gray-300 hover:bg-[#6A38C2]/50"
-              }`}
+      <div className="mx-auto max-w-7xl px-4 py-16 sm:py-20">
+        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-3 lg:gap-12">
+          {/* LEFT: heading + controller buttons */}
+          <div className="text-center lg:text-left">
+            <Heading
+              text="Real stories, "
+              subText="real success"
+              className="text-4xl font-bold"
+              subTextClassname="pl-1 text-[#6A38C2] sm:pl-2"
             />
-          ))}
+
+            {count > 1 ? (
+              <div className="mt-6 flex items-center justify-center gap-3 lg:justify-start">
+                <button
+                  type="button"
+                  onClick={prev}
+                  aria-label="Previous testimonial"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#6A38C2] hover:bg-[#6A38C2] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A38C2] focus-visible:ring-offset-2"
+                >
+                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={next}
+                  aria-label="Next testimonial"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#6A38C2] hover:bg-[#6A38C2] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A38C2] focus-visible:ring-offset-2"
+                >
+                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+            ) : null}
+          </div>
+
+          {/* CENTER + RIGHT: sliding testimonial (spans 2 columns on desktop) */}
+          <div className="overflow-hidden lg:col-span-2" aria-live="polite">
+            <div
+              className="flex transition-transform duration-500 ease-out motion-reduce:transition-none"
+              style={{ transform: `translateX(-${index * 100}%)` }}
+            >
+              {items.map((item, i) => (
+                <div
+                  key={item.id ?? item.name ?? i}
+                  role="group"
+                  aria-roledescription="slide"
+                  aria-label={`${i + 1} of ${count}`}
+                  aria-hidden={i !== index}
+                  className="w-full shrink-0"
+                >
+                  <Testimonial
+                    image={item.image}
+                    name={item.name}
+                    designation={item.designation}
+                    title={item.title}
+                    description={item.description}
+                    quote={item.quote}
+                    rating={item.rating ?? 5}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
-      ) : null}
+      </div>
     </section>
   );
 };
@@ -174,7 +164,9 @@ Testimonials.propTypes = {
       image: PropTypes.string,
       name: PropTypes.string.isRequired,
       designation: PropTypes.string,
-      quote: PropTypes.string.isRequired,
+      title: PropTypes.string,
+      description: PropTypes.string,
+      quote: PropTypes.string,
       rating: PropTypes.number,
     })
   ),

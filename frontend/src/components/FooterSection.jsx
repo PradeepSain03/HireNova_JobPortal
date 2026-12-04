@@ -63,7 +63,7 @@ const FooterSection = ({ className = "" }) => {
   const year = new Date().getFullYear();
 
   return (
-    <footer className={`mt-10 border-t border-gray-100 bg-white ${className}`}>
+    <footer className={` border-t border-gray-100 bg-white ${className}`}>
       <div className="mx-auto max-w-7xl px-4 py-14">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
           {/* Brand */}
