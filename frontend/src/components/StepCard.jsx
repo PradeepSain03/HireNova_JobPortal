@@ -26,7 +26,7 @@ const StepCard = ({
 
   return (
     <article
-      className={`mx-auto w-[95%] rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md ${className}`}
+      className={`mx-auto w-[95%] rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:border-[#6A38C2] hover:shadow-md ${className}`}
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#6A38C2]/10 text-[#6A38C2]">

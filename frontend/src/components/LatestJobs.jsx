@@ -18,13 +18,14 @@ const LatestJobs = () => {
                     smallText="Discover the latest job openings from top companies, find roles that match your skills"
                   />
            
-            <div className='grid grid-cols-3 gap-4 my-5'>
+            <div className='grid grid-cols-3 gap-4 my-5 mt-14'>
                 {
-                    allJobs.length <= 0 ? <span>No Job Available</span> : allJobs?.slice(0,6).map((job) => <LatestJobCards key={job._id} job={job}/>)
+                    allJobs.length <= 0 ? <span>No Job Available</span> : allJobs?.slice(0,6).map((job) => <LatestJobCards key={job._id} item={job}/>)
                 }
             </div>
         </div>
     )
 }
+
 
 export default LatestJobs
