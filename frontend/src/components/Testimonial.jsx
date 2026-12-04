@@ -31,8 +31,8 @@ const Testimonial = ({
   const body = description ?? quote;
 
   return (
-    <article className={`w-full shrink-0 ${className}`}>
-      <div className="grid grid-cols-1 items-center gap-6 sm:grid-cols-2 sm:gap-8">
+    <div className={` shrink-0 ${className}`}>
+      <div className="flex items-center gap-8 [&>*]:w-1/2">
         {/* Profile image (center): rounded, ~square */}
         <div className="mx-auto aspect-square w-full max-w-[260px] overflow-hidden rounded-2xl border border-gray-100 bg-[#6A38C2]/5 shadow-sm sm:mx-0">
           {image && !imgError ? (
@@ -41,7 +41,7 @@ const Testimonial = ({
               alt={name ? `${name}, ${designation || "customer"}` : "Testimonial author"}
               loading="lazy"
               onError={() => setImgError(true)}
-              className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
+              className="h-full w-50 object-cover transition-transform duration-500 hover:scale-105"
             />
           ) : (
             <span
@@ -93,7 +93,7 @@ const Testimonial = ({
           ) : null}
         </div>
       </div>
-    </article>
+    </div>
   );
 };
 

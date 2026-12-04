@@ -90,12 +90,12 @@ const Testimonials = ({
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
     >
-      <div className="mx-auto max-w-7xl px-4 py-16 sm:py-20">
+      <div className="mx-24 max-w-7xl px-4  ">
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-3 lg:gap-12">
           {/* LEFT: heading + controller buttons */}
           <div className="text-center lg:text-left">
             <Heading
-              text="Real stories, "
+              text="Real stories,"
               subText="real success"
               className="text-4xl font-bold"
               subTextClassname="pl-1 text-[#6A38C2] sm:pl-2"
@@ -107,17 +107,17 @@ const Testimonials = ({
                   type="button"
                   onClick={prev}
                   aria-label="Previous testimonial"
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#6A38C2] hover:bg-[#6A38C2] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A38C2] focus-visible:ring-offset-2"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-[#6A38C2] text-gray-600 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#000] hover:bg-[#000] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A38C2] focus-visible:ring-offset-2"
                 >
-                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                  <ChevronLeft className="h-5 w-5 text-white" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   onClick={next}
                   aria-label="Next testimonial"
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#6A38C2] hover:bg-[#6A38C2] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A38C2] focus-visible:ring-offset-2"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-[#6A38C2] text-gray-600 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#000] hover:bg-[#000] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A38C2] focus-visible:ring-offset-2"
                 >
-                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                  <ChevronRight className="h-5 w-5 text-white" aria-hidden="true" />
                 </button>
               </div>
             ) : null}

@@ -1,52 +1,68 @@
 import React from 'react'
 import { Button } from './ui/button'
-import { Bookmark } from 'lucide-react'
-import { Avatar, AvatarImage } from './ui/avatar'
+import { Bookmark, MapPin, Building2 } from 'lucide-react'
+import { Avatar, AvatarImage, AvatarFallback } from './ui/avatar'
 import { Badge } from './ui/badge'
 import { useNavigate } from 'react-router-dom'
 
-const Job = ({job}) => {
+const Job = ({ job }) => {
     const navigate = useNavigate();
-    // const jobId = "lsekdhjgdsnfvsdkjf";
 
     const daysAgoFunction = (mongodbTime) => {
+        if (!mongodbTime) return null;
         const createdAt = new Date(mongodbTime);
+        if (isNaN(createdAt.getTime())) return null;
         const currentTime = new Date();
         const timeDifference = currentTime - createdAt;
-        return Math.floor(timeDifference/(1000*24*60*60));
+        return Math.floor(timeDifference / (1000 * 24 * 60 * 60));
     }
-    
+
+    const daysAgo = daysAgoFunction(job?.createdAt);
+    const postedLabel = daysAgo === null ? null : daysAgo === 0 ? "Today" : `${daysAgo} days ago`;
+    const location = job?.company?.location || job?.location;
+
     return (
-        <div className='p-5 rounded-md shadow-xl bg-white border border-gray-100 transition-all hover:border-[#6A38C2] hover:shadow-lg'>
+        <div className='flex h-full flex-col rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#6A38C2] hover:shadow-xl'>
+            {/* header: posted date + bookmark */}
             <div className='flex items-center justify-between'>
-                <p className='text-sm text-gray-500'>{daysAgoFunction(job?.createdAt) === 0 ? "Today" : `${daysAgoFunction(job?.createdAt)} days ago`}</p>
-                <Button variant="outline" className="rounded-full" size="icon"><Bookmark /></Button>
+                <p className='text-sm text-gray-500'>{postedLabel || 'Recently posted'}</p>
+                <Button variant="outline" className="rounded-full border-gray-200 text-gray-500 transition-colors hover:border-[#6A38C2] hover:text-[#6A38C2]" size="icon"><Bookmark /></Button>
             </div>
 
-            <div className='flex items-center gap-2 my-2'>
-                <Button className="p-6" variant="outline" size="icon">
-                    <Avatar>
-                        <AvatarImage src={job?.company?.logo} />
-                    </Avatar>
-                </Button>
-                <div>
-                    <h1 className='font-medium text-lg'>{job?.company?.name}</h1>
-                    <p className='text-sm text-gray-500'>India</p>
+            {/* company */}
+            <div className='flex items-center gap-3 my-3'>
+                <Avatar className="h-12 w-12 shrink-0 rounded-xl border border-gray-100 bg-[#6A38C2]/5">
+                    <AvatarImage src={job?.company?.logo} className="object-cover" />
+                    <AvatarFallback className="rounded-xl bg-[#6A38C2]/10 text-[#6A38C2]"><Building2 className="h-6 w-6" aria-hidden="true" /></AvatarFallback>
+                </Avatar>
+                <div className='min-w-0'>
+                    <h1 className='truncate font-semibold text-gray-900'>{job?.company?.name}</h1>
+                    {location ? (
+                        <p className='flex items-center gap-1 text-sm text-gray-500'>
+                            <MapPin className='h-3.5 w-3.5 shrink-0' aria-hidden="true" />
+                            <span className='truncate'>{location}</span>
+                        </p>
+                    ) : null}
                 </div>
             </div>
 
-            <div>
-                <h1 className='font-bold text-lg my-2'>{job?.title}</h1>
-                <p className='text-sm text-gray-600'>{job?.description}</p>
+            {/* title + description */}
+            <div className='flex flex-1 flex-col'>
+                <h1 className='line-clamp-2 text-lg font-bold text-gray-900 transition-colors hover:text-[#6A38C2]'>{job?.title}</h1>
+                <p className='mt-2 line-clamp-3 text-sm leading-6 text-gray-600'>{job?.description}</p>
             </div>
-            <div className='flex items-center gap-2 mt-4'>
-                <Badge className={'text-blue-700 font-bold'} variant="ghost">{job?.position} Positions</Badge>
-                <Badge className={'text-[#F83002] font-bold'} variant="ghost">{job?.jobType}</Badge>
-                <Badge className={'text-[#7209b7] font-bold'} variant="ghost">{job?.salary}LPA</Badge>
+
+            {/* badges */}
+            <div className='flex flex-wrap items-center gap-2 mt-4'>
+                <Badge className='rounded-full border-transparent bg-[#6A38C2]/10 font-semibold text-[#6A38C2] hover:bg-[#6A38C2]/10' variant="ghost">{job?.position} Positions</Badge>
+                <Badge className='rounded-full border-transparent bg-[#F83002]/10 font-semibold text-[#F83002] hover:bg-[#F83002]/10' variant="ghost">{job?.jobType}</Badge>
+                <Badge className='rounded-full border-transparent bg-[#7209b7]/10 font-semibold text-[#7209b7] hover:bg-[#7209b7]/10' variant="ghost">{job?.salary}LPA</Badge>
             </div>
-            <div className='flex items-center gap-4 mt-4'>
-                <Button onClick={()=> navigate(`/description/${job?._id}`)} variant="outline">Details</Button>
-                <Button className="bg-[#7209b7]">Save For Later</Button>
+
+            {/* footer actions */}
+            <div className='flex items-center gap-4 mt-4 border-t border-gray-100 pt-4'>
+                <Button onClick={() => navigate(`/description/${job?._id}`)} variant="outline" className="flex-1 rounded-full border-gray-200 text-gray-700 transition-colors hover:border-[#6A38C2] hover:bg-[#6A38C2] hover:text-white">Details</Button>
+                <Button className="flex-1 rounded-full bg-[#6A38C2] transition-colors hover:bg-[#5629a6]">Save For Later</Button>
             </div>
         </div>
     )
