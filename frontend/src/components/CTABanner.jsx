@@ -24,8 +24,8 @@ const CTABanner = ({
   };
 
   return (
-    <section className={`mx-auto max-w-7xl px-4 py-10 sm:py-14 ${className}`}>
-      <div className="relative overflow-hidden rounded-3xl bg-neutral-950 px-6 py-12 text-center shadow-xl sm:px-12 sm:py-16 lg:text-left">
+    <section className={`ml-auto max-w-7xl  py-10 sm:py-14 ${className}`}>
+      <div className="relative overflow-hidden rounded-3xl bg-neutral-950 px-6 py-12 text-center shadow-xl sm:px-12 sm:py-16 lg:text-left rounded-r-none">
         {/* subtle purple accent glow (theme) */}
         <div
           aria-hidden="true"
@@ -36,7 +36,7 @@ const CTABanner = ({
           className="pointer-events-none absolute -bottom-20 -left-10 h-56 w-56 rounded-full bg-[#6A38C2]/20 blur-3xl"
         />
 
-        <div className="relative mx-auto flex max-w-3xl flex-col items-center gap-6 lg:mx-0 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
+        <div className="relative mx-auto flex  flex-col items-center gap-6 lg:mx-0 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
           <div className="lg:flex-1">
             <span className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1 text-xs font-medium text-[#F83002] ring-1 ring-white/10">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -53,7 +53,7 @@ const CTABanner = ({
           <Button
             onClick={handleExplore}
             size="lg"
-            className="group h-12 shrink-0 rounded-full bg-yellow-400 px-8 text-base font-semibold text-neutral-900 shadow-lg shadow-yellow-400/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-yellow-300 hover:shadow-yellow-300/30 focus-visible:ring-yellow-400"
+            className=" mr-24 group h-12 shrink-0 rounded-full bg-yellow-400 px-8 text-base font-semibold text-neutral-900 shadow-lg shadow-yellow-400/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-yellow-300 hover:shadow-yellow-300/30 focus-visible:ring-yellow-400"
           >
             {buttonLabel}
             <ArrowRight
