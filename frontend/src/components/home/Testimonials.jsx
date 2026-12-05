@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import Heading from "./ui/heading";
+import Heading from "../ui/heading";
 import Testimonial from "./Testimonial";
 
 const defaultTestimonials = [

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import Navbar from '../shared/Navbar'
-import FilterCard from '../FilterCard'
-import Job from '../Job';
+import FilterCard from '../shared/FilterCard'
+import Job from '../home/Job';
 import { useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import useGetAllJobs from '@/hooks/useGetAllJobs';

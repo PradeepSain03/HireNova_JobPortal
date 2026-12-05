@@ -1,9 +1,9 @@
 import React from 'react'
-import LatestJobCards from './ui/LatestJobCards';
+import LatestJobCards from '../ui/LatestJobCards';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import Heading from './ui/heading';
-import { Button } from './ui/button';
+import Heading from '../ui/heading';
+import { Button } from '../ui/button';
 
 // const randomJobs = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -55,4 +55,4 @@ const LatestJobs = () => {
 }
 
 
-export default LatestJobs
+export default LatestJobs;
