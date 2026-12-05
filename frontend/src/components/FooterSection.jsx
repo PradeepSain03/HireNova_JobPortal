@@ -70,7 +70,7 @@ const FooterSection = ({ className = "" }) => {
         aria-hidden="true"
       />
 
-      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
           {/* Brand */}
           <div>
@@ -139,7 +139,7 @@ const FooterSection = ({ className = "" }) => {
         </div>
 
         {/* Bottom bar */}
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-gray-100 pt-6 sm:flex-row">
+        <div className="mt-6 flex flex-col items-center justify-between gap-4 border-t border-gray-100 pt-4 accordion sm:flex-row">
           <p className="text-sm text-gray-500">
             © {year} <span className="font-medium text-gray-700">HireNova</span>. All rights reserved.
           </p>

@@ -13,7 +13,7 @@ const defaultTestimonials = [
     description:
       "Job Hunt made job hunting effortless. I built my profile in minutes, got matched with great roles, and landed an offer from a top tech company. The process felt smooth from start to finish.",
     rating: 5,
-    image: "https://randomuser.me/api/portraits/women/44.jpg",
+    image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR38PfJPiHfcvpbrza5Bml_QHrGDtbooGtCaVoxnLX5Lg&s=10",
   },
   {
     id: 2,
@@ -23,7 +23,7 @@ const defaultTestimonials = [
     description:
       "After months of searching, Job Hunt connected me with a company that valued my skills. The interview prep tips and application tracking helped me land my first product role.",
     rating: 5,
-    image: "https://randomuser.me/api/portraits/men/32.jpg",
+    image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRArtD0CDiEjLudfj5O33FNm2WfOut42JJEw3Y1oWzrzg&s=10",
   },
   {
     id: 3,
@@ -33,7 +33,7 @@ const defaultTestimonials = [
     description:
       "I was underemployed for a while. Within a month on Job Hunt I had several interviews and secured a full-time design position with a great salary bump. Highly recommend it.",
     rating: 5,
-    image: "https://randomuser.me/api/portraits/women/68.jpg",
+    image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT-rEs7H0t3kXTUK0aVx-gbciZWSKNph1JKqIxA4Y_IoQ&s=10",
   },
   {
     id: 4,
@@ -43,7 +43,7 @@ const defaultTestimonials = [
     description:
       "Recruiters on Job Hunt were responsive and honest. I got clear feedback, fast replies, and a role that matches my goals. My job search finally feels like it's working for me.",
     rating: 5,
-    image: "https://randomuser.me/api/portraits/men/46.jpg",
+    image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQpI8vxG-gcRPDnKjx-5esuOoSJ5qEjOvS0v68wWe0-Cg&s=10",
   },
 ];
 
