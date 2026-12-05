@@ -5,7 +5,7 @@ import { Input } from '../ui/input'
 import { Button } from '../ui/button'
 import { useSelector } from 'react-redux'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
-import axios from 'axios'
+import useApi from '@/hooks/useApi'
 import { JOB_API_END_POINT } from '@/utils/constant'
 import { toast } from 'sonner'
 import { useNavigate } from 'react-router-dom'
@@ -27,6 +27,7 @@ const PostJob = () => {
     });
     const [loading, setLoading]= useState(false);
     const navigate = useNavigate();
+    const api = useApi();
 
     const { companies } = useSelector(store => store.company);
     const changeEventHandler = (e) => {
@@ -42,18 +43,13 @@ const PostJob = () => {
         e.preventDefault();
         try {
             setLoading(true);
-            const res = await axios.post(`${JOB_API_END_POINT}/post`, input,{
-                headers:{
-                    'Content-Type':'application/json'
-                },
-                withCredentials:true
-            });
+            const res = await api.post(`${JOB_API_END_POINT}/post`, input);
             if(res.data.success){
                 toast.success(res.data.message);
                 navigate("/admin/jobs");
             }
         } catch (error) {
-            toast.error(error.response.data.message);
+            toast.error(error.message || "Failed to post job");
         } finally{
             setLoading(false);
         }
