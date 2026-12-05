@@ -13,13 +13,13 @@ const LatestCompany = () => {
                 text="Find Your Next "
                 subText="Top Companies"
                 className="text-center mt-20"
-                subTextClassname="pl-2 text-[#6A38C2]"
+                subTextClassname="pl-2 text-primary"
                 smallText="Discover companies that are shaping careers and creating opportunities empowering talent"
             />
 
             <div className='mt-14 mx-4 sm:mx-8 lg:mx-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4'>
                 {latestCompanies.length === 0 ? (
-                    <div className='col-span-full rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500'>
+                    <div className='col-span-full rounded-2xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground'>
                         No companies available.
                     </div>
                 ) : (

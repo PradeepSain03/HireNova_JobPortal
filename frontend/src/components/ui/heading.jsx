@@ -19,7 +19,7 @@ const Heading = ({
       </h1>
 
       {smallText && (
-        <p className="text-sm text-gray-700 mt-3 text-center max-w-md mx-auto leading-6">
+        <p className="text-sm text-foreground mt-3 text-center max-w-md mx-auto leading-6">
           {smallText}
         </p>
       )}

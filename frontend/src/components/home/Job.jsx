@@ -22,23 +22,23 @@ const Job = ({ job }) => {
     const location = job?.company?.location || job?.location;
 
     return (
-        <div className='flex h-full flex-col rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#6A38C2] hover:shadow-xl'>
+        <div className='flex h-full flex-col rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary hover:shadow-xl'>
             {/* header: posted date + bookmark */}
             <div className='flex items-center justify-between'>
-                <p className='text-sm text-gray-500'>{postedLabel || 'Recently posted'}</p>
-                <Button variant="outline" className="rounded-full border-gray-200 text-gray-500 transition-colors hover:border-[#6A38C2] hover:text-[#6A38C2]" size="icon"><Bookmark /></Button>
+                <p className='text-sm text-muted-foreground'>{postedLabel || 'Recently posted'}</p>
+                <Button variant="outline" className="rounded-full border-border text-muted-foreground transition-colors hover:border-primary hover:text-primary" size="icon"><Bookmark /></Button>
             </div>
 
             {/* company */}
             <div className='flex items-center gap-3 my-3'>
-                <Avatar className="h-12 w-12 shrink-0 rounded-xl border border-gray-100 bg-[#6A38C2]/5">
+                <Avatar className="h-12 w-12 shrink-0 rounded-xl border border-border bg-primary/5">
                     <AvatarImage src={job?.company?.logo} className="object-cover" />
-                    <AvatarFallback className="rounded-xl bg-[#6A38C2]/10 text-[#6A38C2]"><Building2 className="h-6 w-6" aria-hidden="true" /></AvatarFallback>
+                    <AvatarFallback className="rounded-xl bg-primary/10 text-primary"><Building2 className="h-6 w-6" aria-hidden="true" /></AvatarFallback>
                 </Avatar>
                 <div className='min-w-0'>
-                    <h1 className='truncate font-semibold text-gray-900'>{job?.company?.name}</h1>
+                    <h1 className='truncate font-semibold text-foreground'>{job?.company?.name}</h1>
                     {location ? (
-                        <p className='flex items-center gap-1 text-sm text-gray-500'>
+                        <p className='flex items-center gap-1 text-sm text-muted-foreground'>
                             <MapPin className='h-3.5 w-3.5 shrink-0' aria-hidden="true" />
                             <span className='truncate'>{location}</span>
                         </p>
@@ -48,21 +48,21 @@ const Job = ({ job }) => {
 
             {/* title + description */}
             <div className='flex flex-1 flex-col'>
-                <h1 className='line-clamp-2 text-lg font-bold text-gray-900 transition-colors hover:text-[#6A38C2]'>{job?.title}</h1>
-                <p className='mt-2 line-clamp-3 text-sm leading-6 text-gray-600'>{job?.description}</p>
+                <h1 className='line-clamp-2 text-lg font-bold text-foreground transition-colors hover:text-primary'>{job?.title}</h1>
+                <p className='mt-2 line-clamp-3 text-sm leading-6 text-muted-foreground'>{job?.description}</p>
             </div>
 
             {/* badges */}
             <div className='flex flex-wrap items-center gap-2 mt-4'>
-                <Badge className='rounded-full border-transparent bg-[#6A38C2]/10 font-semibold text-[#6A38C2] hover:bg-[#6A38C2]/10' variant="ghost">{job?.position} Positions</Badge>
-                <Badge className='rounded-full border-transparent bg-[#F83002]/10 font-semibold text-[#F83002] hover:bg-[#F83002]/10' variant="ghost">{job?.jobType}</Badge>
-                <Badge className='rounded-full border-transparent bg-[#7209b7]/10 font-semibold text-[#7209b7] hover:bg-[#7209b7]/10' variant="ghost">{job?.salary}LPA</Badge>
+                <Badge className='rounded-full border-transparent bg-primary/10 font-semibold text-primary hover:bg-primary/10' variant="ghost">{job?.position} Positions</Badge>
+                <Badge className='rounded-full border-transparent bg-accent/10 font-semibold text-accent hover:bg-accent/10' variant="ghost">{job?.jobType}</Badge>
+                <Badge className='rounded-full border-transparent bg-secondary/10 font-semibold text-secondary hover:bg-secondary/10' variant="ghost">{job?.salary}LPA</Badge>
             </div>
 
             {/* footer actions */}
-            <div className='flex items-center gap-4 mt-4 border-t border-gray-100 pt-4'>
-                <Button onClick={() => navigate(`/description/${job?._id}`)} variant="outline" className="flex-1 rounded-full border-gray-200 text-gray-700 transition-colors hover:border-[#6A38C2] hover:bg-[#6A38C2] hover:text-white">Details</Button>
-                <Button className="flex-1 rounded-full bg-[#6A38C2] transition-colors hover:bg-[#5629a6]">Save For Later</Button>
+            <div className='flex items-center gap-4 mt-4 border-t border-border pt-4'>
+                <Button onClick={() => navigate(`/description/${job?._id}`)} variant="outline" className="flex-1 rounded-full border-border text-foreground transition-colors hover:border-primary hover:bg-primary hover:text-white">Details</Button>
+                <Button className="flex-1 rounded-full bg-primary transition-colors hover:bg-primary/90">Save For Later</Button>
             </div>
         </div>
     )

@@ -11,7 +11,6 @@ import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import LatestCompany from "../home/LatestCompany";
 import useGetAllCompanies from "@/hooks/useGetAllCompanies";
-import expense from "../../assets/heroBackground.jpg";
 import flight from "../../assets/flight.png";
 import Heading from "../ui/heading";
 import StepCard from "../home/StepCard";
@@ -61,12 +60,7 @@ const Home = () => {
   }, []);
   return (
     <div>
-      <div
-        className="hero-section"
-        style={{
-          backgroundImage: ` linear-gradient(   rgba(255, 255, 255, 0.91),  rgba(255, 255, 255, 0.84) ),url(${expense})`,
-        }}
-      >
+      <div className="hero-section">
         <Navbar />
         <HeroSection />
       </div>
@@ -76,7 +70,7 @@ const Home = () => {
         text="Get Hired in"
         subText="4 Quick Easy Steps"
         className="text-center mt-20"
-        subTextClassname="pl-2 text-[#6A38C2]"
+        subTextClassname="pl-2 text-primary"
         smallText="The quickest and most effective way to get hired by the top firm working in your  career interest area."
       />
 

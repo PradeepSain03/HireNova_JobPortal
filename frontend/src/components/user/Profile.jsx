@@ -21,7 +21,7 @@ const Profile = () => {
     return (
         <div>
             <Navbar />
-            <div className='max-w-4xl mx-4 sm:mx-auto bg-white border border-gray-200 rounded-2xl my-5 p-4 sm:p-8 transition-colors hover:border-[#6A38C2]'>
+            <div className='max-w-4xl mx-4 sm:mx-auto bg-card border border-border rounded-2xl my-5 p-4 sm:p-8 transition-colors hover:border-primary'>
                 <div className='flex justify-between gap-3'>
                     <div className='flex items-center gap-4 min-w-0'>
                         <Avatar className="h-24 w-24">
@@ -55,11 +55,11 @@ const Profile = () => {
                 <div className='grid w-full max-w-sm items-center gap-1.5'>
                     <Label className="text-md font-bold">Resume</Label>
                     {
-                        isResume ? <a target='blank' href={user?.profile?.resume} className='text-blue-500 w-full hover:underline cursor-pointer'>{user?.profile?.resumeOriginalName}</a> : <span>NA</span>
+                        isResume ? <a target='blank' href={user?.profile?.resume} className='text-info w-full hover:underline cursor-pointer'>{user?.profile?.resumeOriginalName}</a> : <span>NA</span>
                     }
                 </div>
             </div>
-            <div className='max-w-4xl mx-4 sm:mx-auto bg-white rounded-2xl'>
+            <div className='max-w-4xl mx-4 sm:mx-auto bg-card rounded-2xl'>
                 <h1 className='font-bold text-lg my-5'>Applied Jobs</h1>
                 {/* Applied Job Table   */}
                 <AppliedJobTable />

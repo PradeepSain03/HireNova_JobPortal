@@ -23,20 +23,20 @@ const LatestJobCards = ({ item, to, imageRight = false }) => {
   const clickable = Boolean(target);
 
   const image = (
-    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-100 bg-gray-50">
+    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
       {logo ? (
         <img src={logo} alt={name} className="h-full w-full object-cover" loading="lazy" />
       ) : (
-        <Building2 className="h-6 w-6 text-[#6A38C2]" aria-hidden="true" />
+        <Building2 className="h-6 w-6 text-primary" aria-hidden="true" />
       )}
     </div>
   );
 
   const info = (
     <div className="min-w-0">
-      <h3 className="truncate font-semibold text-gray-900">{name}</h3>
+      <h3 className="truncate font-semibold text-foreground">{name}</h3>
       {location ? (
-        <p className="flex items-center gap-1 text-sm text-gray-500">
+        <p className="flex items-center gap-1 text-sm text-muted-foreground">
           <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">{location}</span>
         </p>
@@ -47,7 +47,7 @@ const LatestJobCards = ({ item, to, imageRight = false }) => {
   return (
     <div
       onClick={clickable ? () => target && navigate(target) : undefined}
-      className={`flex h-full w-full flex-col rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition-all duration-200 hover:border-[#6A38C2] hover:shadow-lg ${
+      className={`flex h-full w-full flex-col rounded-xl border border-border bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary hover:shadow-lg ${
         clickable ? "cursor-pointer" : ""
       }`}
     >
@@ -68,16 +68,16 @@ const LatestJobCards = ({ item, to, imageRight = false }) => {
 
       {/* title + description */}
       <div className="flex flex-1 flex-col">
-        {title ? <h3 className="mt-3 line-clamp-2 text-[16px] font-[500] text-gray-900">{title}</h3> : null}
-        {description ? <p className="mt-1 line-clamp-3 text-sm text-gray-600">{description}</p> : null}
+        {title ? <h3 className="mt-3 line-clamp-2 text-[16px] font-[500] text-foreground">{title}</h3> : null}
+        {description ? <p className="mt-1 line-clamp-3 text-sm text-muted-foreground">{description}</p> : null}
       </div>
 
       {/* job badges (companies don't have these fields) */}
       {item?.position ? (
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
-          <Badge className="border-transparent bg-blue-50 font-semibold text-blue-700" variant="ghost">{item.position} Positions</Badge>
-          {/* <Badge className="border-transparent bg-[#F83002]/10 font-semibold text-[#F83002]" variant="ghost">{item?.jobType}</Badge> */}
-          <Badge className="border-transparent bg-[#7209b7]/10 font-semibold text-[#7209b7]" variant="ghost">{item?.salary}LPA</Badge>
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+          <Badge className="border-transparent bg-info/10 font-semibold text-info" variant="ghost">{item.position} Positions</Badge>
+          {/* <Badge className="border-transparent bg-accent/10 font-semibold text-accent" variant="ghost">{item?.jobType}</Badge> */}
+          <Badge className="border-transparent bg-secondary/10 font-semibold text-secondary" variant="ghost">{item?.salary}LPA</Badge>
         </div>
       ) : null}
     </div>

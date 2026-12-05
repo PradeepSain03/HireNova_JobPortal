@@ -9,6 +9,7 @@ import useApi from '@/hooks/useApi'
 import { USER_API_END_POINT } from '@/utils/constant'
 import { setUser } from '@/redux/authSlice'
 import { toast } from 'sonner'
+import ThemeToggle from './ThemeToggle'
 
 const Navbar = () => {
     const { user } = useSelector(store => store.auth);
@@ -49,7 +50,7 @@ const Navbar = () => {
     const authSection = !user ? (
         <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2'>
             <Link to="/login" onClick={closeMobile}><Button variant="outline" className="w-full sm:w-auto">Signin</Button></Link>
-            <Link to="/signup" onClick={closeMobile}><Button className="w-full bg-[#6A38C2] hover:bg-[#5b30a6] sm:w-auto">Signup</Button></Link>
+            <Link to="/signup" onClick={closeMobile}><Button className="w-full bg-primary hover:bg-primary/90 sm:w-auto">Signup</Button></Link>
         </div>
     ) : (
         <Popover>
@@ -69,7 +70,7 @@ const Navbar = () => {
                             <p className='text-sm text-muted-foreground line-clamp-2'>{user?.profile?.bio}</p>
                         </div>
                     </div>
-                    <div className='flex my-2 flex-col text-gray-600'>
+                    <div className='flex my-2 flex-col text-muted-foreground'>
                         {
                             user && user.role === 'student' && (
                                 <div className='flex w-fit cursor-pointer items-center gap-2'>
@@ -93,7 +94,7 @@ const Navbar = () => {
         <div>
             <div className='mx-auto flex max-w-7xl h-16 items-center justify-between px-4'>
                 <div>
-                    <h1 className='text-xl font-bold sm:text-2xl'>Hire<span className='text-[#F83002]'>Nova</span></h1>
+                    <h1 className='text-xl font-bold sm:text-2xl'>Hire<span className='text-accent'>Nova</span></h1>
                 </div>
 
                 {/* desktop nav */}
@@ -101,13 +102,14 @@ const Navbar = () => {
                     {navLinks}
                 </ul>
                 <div className='hidden items-center gap-2 md:flex'>
+                    <ThemeToggle />
                     {authSection}
                 </div>
 
                 {/* mobile toggle */}
                 <button
                     type="button"
-                    className='inline-flex items-center justify-center rounded-md p-2 text-gray-700 hover:bg-gray-100 md:hidden'
+                    className='inline-flex items-center justify-center rounded-md p-2 text-foreground hover:bg-muted md:hidden'
                     aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
                     aria-expanded={mobileOpen}
                     onClick={() => setMobileOpen((o) => !o)}
@@ -118,11 +120,12 @@ const Navbar = () => {
 
             {/* mobile menu */}
             {mobileOpen && (
-                <div className='border-t border-gray-100 bg-white px-4 py-4 md:hidden'>
+                <div className='border-t border-border bg-card px-4 py-4 md:hidden'>
                     <ul className='flex flex-col gap-4 font-medium'>
                         {navLinks}
                     </ul>
-                    <div className='mt-4'>
+                    <div className='mt-4 flex items-center justify-between gap-2'>
+                        <ThemeToggle />
                         {authSection}
                     </div>
                 </div>

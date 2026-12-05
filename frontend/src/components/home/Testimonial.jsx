@@ -34,7 +34,7 @@ const Testimonial = ({
     <div className={` shrink-0 ${className}`}>
       <div className="flex flex-col items-center gap-6 sm:flex-row sm:gap-8 [&>*]:w-full sm:[&>*]:w-1/2">
         {/* Profile image (center): rounded, ~square */}
-        <div className="mx-auto aspect-square w-full max-w-[260px] overflow-hidden rounded-2xl border border-gray-100 bg-[#6A38C2]/5 shadow-sm sm:mx-0">
+        <div className="mx-auto aspect-square w-full max-w-[260px] overflow-hidden rounded-2xl border border-border bg-primary/5 shadow-sm sm:mx-0">
           {image && !imgError ? (
             <img
               src={image}
@@ -46,7 +46,7 @@ const Testimonial = ({
           ) : (
             <span
               aria-hidden="true"
-              className="flex h-full w-full items-center justify-center bg-[#6A38C2]/10 text-4xl font-bold text-[#6A38C2]"
+              className="flex h-full w-full items-center justify-center bg-primary/10 text-4xl font-bold text-primary"
             >
               {getInitials(name)}
             </span>
@@ -67,8 +67,8 @@ const Testimonial = ({
                 aria-hidden="true"
                 className={`h-5 w-5 ${
                   i < stars
-                    ? "fill-yellow-400 text-yellow-400"
-                    : "fill-transparent text-gray-300"
+                    ? "fill-warning text-warning"
+                    : "fill-transparent text-muted-foreground"
                 }`}
               />
             ))}
@@ -76,20 +76,20 @@ const Testimonial = ({
 
           {/* Testimonial heading */}
           {title ? (
-            <h3 className="text-xl font-bold leading-snug text-gray-900 sm:text-2xl">
+            <h3 className="text-xl font-bold leading-snug text-foreground sm:text-2xl">
               {title}
             </h3>
           ) : null}
 
           {/* Testimonial description */}
           {body ? (
-            <p className="mt-3 leading-relaxed text-gray-600">{body}</p>
+            <p className="mt-3 leading-relaxed text-muted-foreground">{body}</p>
           ) : null}
 
           {/* Customer name + designation */}
-          <p className="mt-5 font-semibold text-gray-900">{name}</p>
+          <p className="mt-5 font-semibold text-foreground">{name}</p>
           {designation ? (
-            <p className="mt-0.5 text-sm text-[#6A38C2]">{designation}</p>
+            <p className="mt-0.5 text-sm text-primary">{designation}</p>
           ) : null}
         </div>
       </div>

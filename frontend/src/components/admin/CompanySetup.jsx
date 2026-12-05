@@ -75,7 +75,7 @@ const CompanySetup = () => {
             <div className='max-w-xl mx-auto my-10 px-4'>
                 <form onSubmit={submitHandler}>
                     <div className='flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-8'>
-                        <Button onClick={() => navigate("/admin/companies")} variant="outline" className="flex items-center gap-2 text-gray-500 font-semibold">
+                        <Button onClick={() => navigate("/admin/companies")} variant="outline" className="flex items-center gap-2 text-muted-foreground font-semibold">
                             <ArrowLeft />
                             <span>Back</span>
                         </Button>

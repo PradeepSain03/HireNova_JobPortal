@@ -82,7 +82,7 @@ const Testimonials = ({
 
   return (
     <section
-      className={`bg-white ${className}`}
+      className={`bg-card ${className}`}
       aria-roledescription="carousel"
       aria-label="Testimonials"
       onMouseEnter={() => setPaused(true)}
@@ -98,7 +98,7 @@ const Testimonials = ({
               text="Real stories,"
               subText="real success"
               className="text-3xl sm:text-4xl font-bold"
-              subTextClassname="pl-1 text-[#6A38C2] sm:pl-2"
+              subTextClassname="pl-1 text-primary sm:pl-2"
             />
 
             {count > 1 ? (
@@ -107,7 +107,7 @@ const Testimonials = ({
                   type="button"
                   onClick={prev}
                   aria-label="Previous testimonial"
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-[#6A38C2] text-gray-600 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#000] hover:bg-[#000] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A38C2] focus-visible:ring-offset-2"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-primary text-muted-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground hover:bg-foreground hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                 >
                   <ChevronLeft className="h-5 w-5 text-white" aria-hidden="true" />
                 </button>
@@ -115,7 +115,7 @@ const Testimonials = ({
                   type="button"
                   onClick={next}
                   aria-label="Next testimonial"
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-[#6A38C2] text-gray-600 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#000] hover:bg-[#000] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A38C2] focus-visible:ring-offset-2"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-primary text-muted-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground hover:bg-foreground hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                 >
                   <ChevronRight className="h-5 w-5 text-white" aria-hidden="true" />
                 </button>

@@ -26,7 +26,7 @@ const LatestJobs = () => {
                     text="Featured Job "
                     subText="Opportunities"
                     className="text-center mt-20"
-                    subTextClassname="pl-2 text-[#6A38C2]"
+                    subTextClassname="pl-2 text-primary"
                     smallText="Discover the latest job openings from top companies, find roles that match your skills"
                   />
 
@@ -44,7 +44,7 @@ const LatestJobs = () => {
                 <div className='flex justify-center mt-8'>
                     <Button
                         onClick={() => navigate('/jobs')}
-                        className='rounded-lg bg-[#6A38C2] px-8 py-5 text-base hover:bg-[#5629a6]'
+                        className='rounded-lg bg-primary px-8 py-5 text-base hover:bg-primary/90'
                     >
                         Show More
                     </Button>

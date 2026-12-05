@@ -29,7 +29,7 @@ const FilterCard = () => {
         dispatch(setSearchedQuery(selectedValue));
     },[selectedValue]);
     return (
-        <div className='w-full bg-white p-3 rounded-md border border-gray-100 transition-colors hover:border-[#6A38C2]'>
+        <div className='w-full bg-card p-3 rounded-md border border-border transition-colors hover:border-primary'>
             <h1 className='font-bold text-lg'>Filter Jobs</h1>
             <hr className='mt-3' />
             <RadioGroup value={selectedValue} onValueChange={changeHandler}>

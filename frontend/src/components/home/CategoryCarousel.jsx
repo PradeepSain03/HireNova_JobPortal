@@ -64,7 +64,7 @@ const CategoryCarousel = () => {
             tabIndex={ariaHidden ? -1 : 0}
             onClick={() => searchJobHandler(name)}
             variant="outline"
-            className="shrink-0 rounded-full border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-800 shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#6A38C2] hover:bg-[#6A38C2]/5 hover:text-[#6A38C2]"
+            className="shrink-0 rounded-full border-border bg-card px-5 py-2.5 text-sm font-medium text-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:bg-primary/5 hover:text-primary"
         >
             {name}
         </Button>
@@ -76,15 +76,21 @@ const CategoryCarousel = () => {
         return (
             <div className="overflow-hidden ">
                 <div
-                    className={`flex w-max mt-1 gap-3 ${animationClass} hover:[animation-play-state:paused] motion-reduce:animate-none`}
+                    className={`flex w-max mt-1 gap-0 ${animationClass} hover:[animation-play-state:paused] motion-reduce:animate-none`}
                 >
-                    {rowItems.map((name, index) =>
-                        renderCategoryButton(
-                            name,
-                            `${rowKey}-${name}-${index}`,
-                            index >= items.length
-                        )
-                    )}
+                    {rowItems.map((name, index) => (
+                        <div
+                            key={`${rowKey}-${name}-${index}`}
+                            className="shrink-0 pr-3"
+                            aria-hidden={index >= items.length}
+                        >
+                            {renderCategoryButton(
+                                name,
+                                `${rowKey}-${name}-${index}`,
+                                index >= items.length
+                            )}
+                        </div>
+                    ))}
                 </div>
             </div>
         );

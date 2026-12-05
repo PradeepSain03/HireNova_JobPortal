@@ -1,143 +1,289 @@
 @tailwind base;
-  @tailwind components;
-  @tailwind utilities;
+@tailwind components;
+@tailwind utilities;
 
-  @layer base {
-    :root {
-      --background: 0 0% 100%;
-      --foreground: 222.2 84% 4.9%;
+/* ==========================================================================
+   THEME — single source of truth.
+   Everything theme-related lives HERE in index.css. Components must NOT
+   hardcode colors / radius / shadows; they use semantic tokens
+   (bg-primary, text-foreground, border-border, rounded-lg, bg-success, …).
 
-      --card: 0 0% 100%;
-      --card-foreground: 222.2 84% 4.9%;
+   Format note: shadcn + tailwind.config.js read colors as `hsl(var(--x))`,
+   so colors are stored as bare HSL channels: `H S% L%` (no `hsl(...)`).
+   Change a value once here → it updates the whole app. `.dark` re-defines
+   the same tokens for dark mode (darkMode: "class").
+   ========================================================================== */
 
-      --popover: 0 0% 100%;
-      --popover-foreground: 222.2 84% 4.9%;
+@layer base {
+  :root {
+    /* ---- surfaces ---- */
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
 
-      --primary: 222.2 47.4% 11.2%;
-      --primary-foreground: 210 40% 98%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
 
-      --secondary: 210 40% 96.1%;
-      --secondary-foreground: 222.2 47.4% 11.2%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
 
-      --muted: 210 40% 96.1%;
-      --muted-foreground: 215.4 16.3% 46.9%;
+    /* ---- brand ---- */
+    /* primary: your brand purple #6A38C2 */
+    --primary: 262 55% 49%;
+    --primary-foreground: 0 0% 100%;
+    --brand: 262 55% 49%;
+    --brand-foreground: 0 0% 100%;
 
-      --accent: 210 40% 96.1%;
-      --accent-foreground: 222.2 47.4% 11.2%;
+    /* secondary: #7209b7 */
+    --secondary: 276 91% 38%;
+    --secondary-foreground: 0 0% 100%;
 
-      --destructive: 0 84.2% 60.2%;
-      --destructive-foreground: 210 40% 98%;
+    /* accent: #F83002 */
+    --accent: 11 98% 49%;
+    --accent-foreground: 0 0% 100%;
 
-      --border: 214.3 31.8% 91.4%;
-      --input: 214.3 31.8% 91.4%;
-      --ring: 222.2 84% 4.9%;
+    /* ---- neutral ---- */
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
 
-      --radius: 0.5rem;
-    }
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 262 55% 49%;
 
-    .dark {
-      --background: 222.2 84% 4.9%;
-      --foreground: 210 40% 98%;
+    /* button hover (set once here) */
+    --hover: 0 0% 0%;            /* black */
+    --hover-foreground: 0 0% 100%;
 
-      --card: 222.2 84% 4.9%;
-      --card-foreground: 210 40% 98%;
+    /* ---- CTA banner (stays dark in both themes) ---- */
+    --cta: 0 0% 4%;
+    --cta-foreground: 0 0% 100%;
 
-      --popover: 222.2 84% 4.9%;
-      --popover-foreground: 210 40% 98%;
+    /* ---- status ---- */
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --success: 142 71% 45%;
+    --success-foreground: 0 0% 100%;
+    --warning: 45 93% 47%;
+    --warning-foreground: 222.2 84% 4.9%;
+    --info: 221 83% 53%;
+    --info-foreground: 0 0% 100%;
 
-      --primary: 210 40% 98%;
-      --primary-foreground: 222.2 47.4% 11.2%;
+    /* ---- shape / elevation / rhythm ---- */
+    --radius: 0.5rem;
+    --container: 80rem;
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+    --duration: 200ms;
 
-      --secondary: 217.2 32.6% 17.5%;
-      --secondary-foreground: 210 40% 98%;
-
-      --muted: 217.2 32.6% 17.5%;
-      --muted-foreground: 215 20.2% 65.1%;
-
-      --accent: 217.2 32.6% 17.5%;
-      --accent-foreground: 210 40% 98%;
-
-      --destructive: 0 62.8% 30.6%;
-      --destructive-foreground: 210 40% 98%;
-
-      --border: 217.2 32.6% 17.5%;
-      --input: 217.2 32.6% 17.5%;
-      --ring: 212.7 26.8% 83.9%;
-    }
+    /* ---- typography ---- */
+    --font-sans: ui-sans-serif, system-ui, sans-serif;
+    --font-heading: ui-sans-serif, system-ui, sans-serif;
   }
 
-  @layer base {
-    * {
-      @apply border-border;
-    }
-    body {
-      @apply bg-background text-foreground w-full overflow-x-hidden;
-    }
+  /* ---- dark mode: same tokens, re-defined once ---- */
+  .dark {
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
 
-    html {
-      @apply w-full;
-      -webkit-text-size-adjust: 100%;
-    }
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
 
-    img,
-    svg,
-    video,
-    canvas {
-      max-width: 100%;
-    }
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
 
+    --primary: 262 55% 60%;
+    --primary-foreground: 0 0% 100%;
+    --brand: 262 55% 60%;
+    --brand-foreground: 0 0% 100%;
+
+    --secondary: 276 91% 55%;
+    --secondary-foreground: 0 0% 100%;
+
+    --accent: 11 98% 55%;
+    --accent-foreground: 0 0% 100%;
+
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 262 55% 60%;
+
+    --hover: 0 0% 0%;
+    --hover-foreground: 0 0% 100%;
+
+    /* CTA stays dark; slightly lifted in dark mode */
+    --cta: 0 0% 12%;
+    --cta-foreground: 0 0% 100%;
+
+    --destructive: 0 62.8% 50.6%;
+    --destructive-foreground: 0 0% 98%;
+    --success: 142 71% 45%;
+    --success-foreground: 0 0% 100%;
+    --warning: 45 93% 47%;
+    --warning-foreground: 222.2 84% 4.9%;
+    --info: 221 83% 60%;
+    --info-foreground: 0 0% 100%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground w-full overflow-x-hidden;
+    font-family: var(--font-sans);
+  }
+
+  html {
+    @apply w-full;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  ::selection {
+    background-color: hsl(var(--primary) / 0.2);
+  }
+
+  img,
+  svg,
+  video,
+  canvas {
+    max-width: 100%;
+  }
+
+  /* hero background (image + scrim defined once here; swapped for dark mode) */
+  .hero-section {
+    position: relative;
+    min-height: calc(100vh - 50px);
+    background-position: center;
+    background-repeat: no-repeat;
+    /* gradient layer covers; image layer covers on large screens */
+    background-size: cover, cover;
+    background-image:
+      linear-gradient(hsl(var(--background) / 0.91), hsl(var(--background) / 0.84)),
+      url("./assets/heroBackground.jpg");
+  }
+
+  .dark .hero-section {
+    background-image:
+      /* little black overlay on top of the dark hero image */
+      linear-gradient(hsla(0, 0%, 0%, 0.767), hsla(0, 0%, 0%, 0.795)),
+      url("./assets/darkHeroBackground.png");
+  }
+
+  /* Phones + tablets (incl. 1024px tablets): shrink the hero instead of zooming it huge.
+     Only very large desktops (xl+) keep full-viewport cover. */
+  @media (max-width: 1279px) {
     .hero-section {
-      position: relative;
-      min-height: calc(100vh - 50px);
-      background-position: center;
-      background-repeat: no-repeat;
-      /* gradient layer covers; image layer covers on large screens */
-      background-size: cover, cover;
+      min-height: 45vh;
+      background-position: center top;
+      /* gradient covers; image is contained + scaled down, not enlarged */
+      background-size: cover, 70%;
     }
+  }
+}
 
-    /* Phones + tablets (incl. 1024px tablets): shrink the hero instead of zooming it huge.
-       Only very large desktops (xl+) keep full-viewport cover. */
-    @media (max-width: 1279px) {
-      .hero-section {
-        min-height: 45vh;
-        background-position: center top;
-        /* gradient covers; image is contained + scaled down, not enlarged */
-        background-size: cover, 70%;
-      }
+/* Reusable, token-only component classes (no per-file styling needed). */
+@layer components {
+  .page-container {
+    @apply mx-auto w-full px-4;
+    max-width: var(--container);
+  }
+  .card-surface {
+    @apply rounded-2xl border border-border bg-card shadow-sm;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-md bg-primary px-4 py-2
+           text-sm font-medium text-primary-foreground transition-colors
+           hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50;
+  }
+  .muted-text {
+    @apply text-sm text-muted-foreground;
+  }
+}
+
+/* Token utilities for names not mapped in tailwind.config.js (kept in CSS;
+   tailwind.config.js itself is intentionally untouched). */
+@layer utilities {
+  /* brand */
+  .bg-brand { background-color: hsl(var(--brand)); }
+  .text-brand { color: hsl(var(--brand)); }
+  .border-brand { border-color: hsl(var(--brand)); }
+  .ring-brand { --tw-ring-color: hsl(var(--brand)); }
+
+  /* success */
+  .bg-success { background-color: hsl(var(--success)); }
+  .text-success { color: hsl(var(--success)); }
+  .border-success { border-color: hsl(var(--success)); }
+  .bg-success\/10 { background-color: hsl(var(--success) / 0.1); }
+
+  /* warning */
+  .bg-warning { background-color: hsl(var(--warning)); }
+  .text-warning { color: hsl(var(--warning)); }
+  .border-warning { border-color: hsl(var(--warning)); }
+  .bg-warning\/10 { background-color: hsl(var(--warning) / 0.1); }
+
+  /* info */
+  .bg-info { background-color: hsl(var(--info)); }
+  .text-info { color: hsl(var(--info)); }
+  .border-info { border-color: hsl(var(--info)); }
+  .bg-info\/10 { background-color: hsl(var(--info) / 0.1); }
+
+  /* fill/ring aliases */
+  .fill-warning { fill: hsl(var(--warning)); }
+  .ring-warning { --tw-ring-color: hsl(var(--warning)); }
+
+  /* modal scrim */
+  .bg-scrim { background-color: hsl(var(--foreground) / 0.8); }
+
+  /* CTA banner */
+  .bg-cta { background-color: hsl(var(--cta)); }
+  .text-cta-foreground { color: hsl(var(--cta-foreground)); }
+  .border-cta-foreground { border-color: hsl(var(--cta-foreground)); }
+}
+
+@layer utilities {
+  .animate-category-marquee-forward {
+    animation: category-marquee-forward 24s linear infinite;
+  }
+
+  .animate-category-marquee-reverse {
+    animation: category-marquee-reverse 24s linear infinite;
+  }
+
+  @keyframes category-marquee-forward {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
     }
   }
 
-  @layer utilities {
-    .animate-category-marquee-forward {
-      animation: category-marquee-forward 24s linear infinite;
+  @keyframes category-marquee-reverse {
+    from {
+      transform: translateX(-50%);
     }
+    to {
+      transform: translateX(0);
+    }
+  }
 
+  @media (prefers-reduced-motion: reduce) {
+    .animate-category-marquee-forward,
     .animate-category-marquee-reverse {
-      animation: category-marquee-reverse 24s linear infinite;
-    }
-
-    @keyframes category-marquee-forward {
-      from {
-        transform: translateX(0);
-      }
-      to {
-        transform: translateX(-50%);
-      }
-    }
-
-    @keyframes category-marquee-reverse {
-      from {
-        transform: translateX(-50%);
-      }
-      to {
-        transform: translateX(0);
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .animate-category-marquee-forward,
-      .animate-category-marquee-reverse {
-        animation: none;
-      }
+      animation: none;
     }
   }
+}
+
+
+/* Buttons: hover background -> black (token-driven; not in any @layer so it
+   wins over per-component hover utilities). Tune via --hover/--hover-foreground. */
+button:not(:disabled):hover,
+[role="button"]:not(:disabled):hover {
+  background-color: hsl(var(--hover));
+  color: hsl(var(--hover-foreground));
+}
