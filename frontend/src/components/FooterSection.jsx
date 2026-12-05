@@ -57,45 +57,61 @@ const socials = [
 ];
 
 /**
- * Reusable, responsive footer styled with the app's purple theme.
+ * Reusable, responsive footer styled with the app's purple theme on a light background.
  */
 const FooterSection = ({ className = "" }) => {
   const year = new Date().getFullYear();
 
   return (
-    <footer className={` border-t border-gray-100 bg-white ${className}`}>
-      <div className="mx-auto max-w-7xl px-4 py-14">
+    <footer className={`border-t border-gray-100 bg-white ${className}`}>
+      {/* soft accent bar */}
+      <div
+        className="h-1 w-full bg-gradient-to-r from-[#6A38C2]/30 via-[#7209b7]/30 to-[#F83002]/30"
+        aria-hidden="true"
+      />
+
+      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
           {/* Brand */}
           <div>
             <Link
               to="/"
-              className="group inline-flex items-center gap-2 text-xl font-bold text-gray-900"
+              className="group inline-flex items-center gap-2.5 text-xl font-bold text-gray-900"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#6A38C2] text-white transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-105">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6A38C2] text-white shadow-sm shadow-[#6A38C2]/30 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-105">
                 <Briefcase className="h-5 w-5" aria-hidden="true" />
               </span>
               <span>
-                Job<span className="text-[#6A38C2]">Hunt</span>
+                Hire<span className="text-[#F83002]">Nova</span>
               </span>
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-6 text-gray-500">
               Find your dream job, hire great talent. Search, apply &amp; get
-              hired with Job Hunt.
+              hired with HireNova.
             </p>
 
             <ul className="mt-5 space-y-2.5 text-sm text-gray-500">
-              <li className="flex items-center gap-2">
-                <Mail className="h-4 w-4 text-[#6A38C2]" aria-hidden="true" />
-                hello@jobhunt.com
+              <li className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-gray-100 bg-[#6A38C2]/5 text-[#6A38C2]">
+                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <a href="mailto:hello@hirenova.com" className="transition-colors hover:text-[#6A38C2]">
+                  hello@hirenova.com
+                </a>
               </li>
-              <li className="flex items-center gap-2">
-                <Phone className="h-4 w-4 text-[#6A38C2]" aria-hidden="true" />
-                +1 (555) 123-4567
+              <li className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-gray-100 bg-[#6A38C2]/5 text-[#6A38C2]">
+                  <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <a href="tel:+15551234567" className="transition-colors hover:text-[#6A38C2]">
+                  +1 (555) 123-4567
+                </a>
               </li>
-              <li className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-[#6A38C2]" aria-hidden="true" />
-                San Francisco, CA
+              <li className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-gray-100 bg-[#6A38C2]/5 text-[#6A38C2]">
+                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <span>San Francisco, CA</span>
               </li>
             </ul>
           </div>
@@ -103,7 +119,7 @@ const FooterSection = ({ className = "" }) => {
           {/* Link columns */}
           {footerColumns.map((col) => (
             <div key={col.title}>
-              <h3 className="mb-4 text-sm font-semibold uppercase tracking-wider text-gray-900">
+              <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-gray-400">
                 {col.title}
               </h3>
               <ul className="space-y-2.5">
@@ -111,7 +127,7 @@ const FooterSection = ({ className = "" }) => {
                   <li key={link.label}>
                     <Link
                       to={link.to}
-                      className="text-sm text-gray-500 transition-colors hover:text-[#6A38C2]"
+                      className="inline-flex items-center text-sm text-gray-500 transition-all duration-200 hover:translate-x-0.5 hover:text-[#6A38C2]"
                     >
                       {link.label}
                     </Link>
@@ -125,10 +141,10 @@ const FooterSection = ({ className = "" }) => {
         {/* Bottom bar */}
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-gray-100 pt-6 sm:flex-row">
           <p className="text-sm text-gray-500">
-            © {year} Job Hunt. All rights reserved.
+            © {year} <span className="font-medium text-gray-700">HireNova</span>. All rights reserved.
           </p>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-end">
             {socials.map(({ label, icon: Icon, href }) => (
               <a
                 key={label}
@@ -136,7 +152,7 @@ const FooterSection = ({ className = "" }) => {
                 target="_blank"
                 rel="noreferrer noopener"
                 aria-label={label}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-gray-500 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#6A38C2] hover:bg-[#6A38C2] hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#6A38C2] hover:bg-[#6A38C2] hover:text-white"
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
               </a>
