@@ -1,5 +1,5 @@
 import React from 'react'
-import LatestJobCards from './LatestJobCards';
+import LatestJobCards from './ui/LatestJobCards';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import Heading from './ui/heading';

@@ -1,6 +1,6 @@
 import { useSelector } from 'react-redux';
 import Heading from './ui/heading';
-import LatestJobCards from './LatestJobCards';
+import LatestJobCards from './ui/LatestJobCards';
 
 const LatestCompany = () => {
     const { allCompanies } = useSelector((store) => store.company);

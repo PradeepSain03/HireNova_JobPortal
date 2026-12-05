@@ -1,20 +1,20 @@
 import React, { useEffect } from "react";
-import Navbar from "./shared/Navbar";
-import HeroSection from "./HeroSection";
-import CategoryCarousel from "./CategoryCarousel";
-import LatestJobs from "./LatestJobs";
-import FooterSection from "./FooterSection";
-import Testimonials from "./Testimonials";
-import CTABanner from "./CTABanner";
+import Navbar from "../shared/Navbar";
+import HeroSection from "../HeroSection";
+import CategoryCarousel from "../CategoryCarousel";
+import LatestJobs from "../LatestJobs";
+import FooterSection from "../FooterSection";
+import Testimonials from "../Testimonials";
+import CTABanner from "../CTABanner";
 import useGetAllJobs from "@/hooks/useGetAllJobs";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import LatestCompany from "./LatestCompany";
+import LatestCompany from "../LatestCompany";
 import useGetAllCompanies from "@/hooks/useGetAllCompanies";
-import expense from "../assets/heroBackground.jpg";
-import flight from "../assets/flight.png";
-import Heading from "./ui/heading";
-import StepCard from "./StepCard";
+import expense from "../../assets/heroBackground.jpg";
+import flight from "../../assets/flight.png";
+import Heading from "../ui/heading";
+import StepCard from "../StepCard";
 import { Briefcase, Search, Upload, UserPlus } from "lucide-react";
 
 const hiredSteps = [

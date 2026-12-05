@@ -1,6 +1,6 @@
 import React from "react";
 import { Building2, MapPin } from "lucide-react";
-import { Badge } from "./ui/badge";
+import { Badge } from "./badge";
 import { useNavigate } from "react-router-dom";
 
 // Reusable card. `item` accepts either a job or a company object;
