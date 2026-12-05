@@ -32,7 +32,7 @@ const Testimonial = ({
 
   return (
     <div className={` shrink-0 ${className}`}>
-      <div className="flex items-center gap-8 [&>*]:w-1/2">
+      <div className="flex flex-col items-center gap-6 sm:flex-row sm:gap-8 [&>*]:w-full sm:[&>*]:w-1/2">
         {/* Profile image (center): rounded, ~square */}
         <div className="mx-auto aspect-square w-full max-w-[260px] overflow-hidden rounded-2xl border border-gray-100 bg-[#6A38C2]/5 shadow-sm sm:mx-0">
           {image && !imgError ? (

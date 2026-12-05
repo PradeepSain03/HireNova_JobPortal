@@ -90,14 +90,14 @@ const Testimonials = ({
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
     >
-      <div className="mx-24 max-w-7xl px-4  ">
+      <div className="mx-4 sm:mx-8 lg:mx-16 max-w-7xl px-4  ">
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-3 lg:gap-12">
           {/* LEFT: heading + controller buttons */}
           <div className="text-center lg:text-left">
             <Heading
               text="Real stories,"
               subText="real success"
-              className="text-4xl font-bold"
+              className="text-3xl sm:text-4xl font-bold"
               subTextClassname="pl-1 text-[#6A38C2] sm:pl-2"
             />
 

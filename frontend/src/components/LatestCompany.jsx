@@ -17,17 +17,19 @@ const LatestCompany = () => {
                 smallText="Discover companies that are shaping careers and creating opportunities empowering talent"
             />
 
-            <div className='mt-14 mx-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4'>
+            <div className='mt-14 mx-4 sm:mx-8 lg:mx-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4'>
                 {latestCompanies.length === 0 ? (
                     <div className='col-span-full rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500'>
                         No companies available.
                     </div>
                 ) : (
-                    latestCompanies.map((company) => (
-                        <LatestJobCards
+                    latestCompanies.map((company, index) => (
+                        <div
                             key={company._id || company.name}
-                            item={company}
-                        />
+                            className={index >= 4 ? 'hidden sm:block' : ''}
+                        >
+                            <LatestJobCards item={company} />
+                        </div>
                     ))
                 )}
             </div>

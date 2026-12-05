@@ -62,9 +62,9 @@ const PostJob = () => {
     return (
         <div>
             <Navbar />
-            <div className='flex items-center justify-center w-screen my-5'>
-                <form onSubmit = {submitHandler} className='p-8 max-w-4xl border border-gray-200 shadow-lg rounded-md'>
-                    <div className='grid grid-cols-2 gap-2'>
+            <div className='flex items-center justify-center w-full my-5 px-4'>
+                <form onSubmit = {submitHandler} className='p-4 sm:p-8 max-w-4xl w-full border border-gray-200 shadow-lg rounded-md'>
+                    <div className='grid grid-cols-1 sm:grid-cols-2 gap-2'>
                         <div>
                             <Label>Title</Label>
                             <Input
@@ -148,7 +148,7 @@ const PostJob = () => {
                         {
                             companies.length > 0 && (
                                 <Select onValueChange={selectChangeHandler}>
-                                    <SelectTrigger className="w-[180px]">
+                                    <SelectTrigger className="w-full sm:w-[180px]">
                                         <SelectValue placeholder="Select a Company" />
                                     </SelectTrigger>
                                     <SelectContent>

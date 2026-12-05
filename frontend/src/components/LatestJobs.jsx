@@ -30,9 +30,13 @@ const LatestJobs = () => {
                     smallText="Discover the latest job openings from top companies, find roles that match your skills"
                   />
 
-            <div className='grid grid-cols-4 gap-4 my-5 mt-14 mx-14'>
+            <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 my-5 mt-14 mx-4 sm:mx-8 lg:mx-14'>
                 {
-                    latestJobs.length <= 0 ? <span>No Job Available</span> : visibleJobs.map((job) => <LatestJobCards key={job._id} item={job} imageRight/>)
+                    latestJobs.length <= 0 ? <span>No Job Available</span> : visibleJobs.map((job, index) => (
+                        <div key={job._id} className={index >= 4 ? 'hidden sm:block' : ''}>
+                            <LatestJobCards item={job} imageRight/>
+                        </div>
+                    ))
                 }
             </div>
 

@@ -62,12 +62,9 @@ const Home = () => {
   return (
     <div>
       <div
+        className="hero-section"
         style={{
           backgroundImage: ` linear-gradient(   rgba(255, 255, 255, 0.91),  rgba(255, 255, 255, 0.84) ),url(${expense})`,
-          minHeight: "calc(100vh - 50px)",
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          backgroundRepeat: "no-repeat",
         }}
       >
         <Navbar />
@@ -87,7 +84,7 @@ const Home = () => {
         className="   bg-cover  bg-no-repeat   sm:p-5"
         style={{ backgroundImage: `url(${flight})` , minHeight: "40vh" }}
       >
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 ml-20 mr-20 mt-16">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mx-4 sm:mx-8 lg:mx-14 mt-10 sm:mt-16 px-2">
           {hiredSteps.map((step) => (
             <StepCard key={step.title} {...step} />
           ))}

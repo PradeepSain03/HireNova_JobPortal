@@ -20,10 +20,10 @@ const Companies = () => {
     return (
         <div>
             <Navbar />
-            <div className='max-w-6xl mx-auto my-10'>
-                <div className='flex items-center justify-between my-5'>
+            <div className='max-w-6xl mx-auto my-10 px-4'>
+                <div className='flex flex-col gap-3 my-5 sm:flex-row sm:items-center sm:justify-between'>
                     <Input
-                        className="w-fit"
+                        className="w-full sm:w-fit"
                         placeholder="Filter by name"
                         onChange={(e) => setInput(e.target.value)}
                     />

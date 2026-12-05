@@ -47,7 +47,7 @@ const LatestJobCards = ({ item, to, imageRight = false }) => {
   return (
     <div
       onClick={clickable ? () => target && navigate(target) : undefined}
-      className={`flex h-full flex-col rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition-all duration-200 hover:border-[#6A38C2] hover:shadow-lg max-w-[300px] ${
+      className={`flex h-full w-full flex-col rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition-all duration-200 hover:border-[#6A38C2] hover:shadow-lg ${
         clickable ? "cursor-pointer" : ""
       }`}
     >

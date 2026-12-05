@@ -24,7 +24,7 @@ const CTABanner = ({
   };
 
   return (
-    <section className={`ml-auto max-w-7xl  py-10 sm:py-14 ${className}`}>
+    <section className={`mx-auto max-w-7xl px-4 py-10 sm:py-14 ${className}`}>
       <div className="relative overflow-hidden rounded-3xl bg-neutral-950 px-6 py-12 text-center shadow-xl sm:px-12 sm:py-16 lg:text-left rounded-r-none">
         {/* subtle purple accent glow (theme) */}
         <div
@@ -53,7 +53,7 @@ const CTABanner = ({
           <Button
             onClick={handleExplore}
             size="lg"
-            className=" mr-24 group h-12 shrink-0 rounded-full bg-yellow-400 px-8 text-base font-semibold text-neutral-900 shadow-lg shadow-yellow-400/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-yellow-300 hover:shadow-yellow-300/30 focus-visible:ring-yellow-400"
+            className="group h-12 w-full shrink-0 rounded-full bg-yellow-400 px-8 text-base font-semibold text-neutral-900 shadow-lg shadow-yellow-400/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-yellow-300 hover:shadow-yellow-300/30 focus-visible:ring-yellow-400 sm:w-auto lg:mr-24"
           >
             {buttonLabel}
             <ArrowRight

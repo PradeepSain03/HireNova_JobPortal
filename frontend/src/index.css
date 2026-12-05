@@ -71,7 +71,39 @@
       @apply border-border;
     }
     body {
-      @apply bg-background text-foreground;
+      @apply bg-background text-foreground w-full overflow-x-hidden;
+    }
+
+    html {
+      @apply w-full;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    img,
+    svg,
+    video,
+    canvas {
+      max-width: 100%;
+    }
+
+    .hero-section {
+      position: relative;
+      min-height: calc(100vh - 50px);
+      background-position: center;
+      background-repeat: no-repeat;
+      /* gradient layer covers; image layer covers on large screens */
+      background-size: cover, cover;
+    }
+
+    /* Phones + tablets (incl. 1024px tablets): shrink the hero instead of zooming it huge.
+       Only very large desktops (xl+) keep full-viewport cover. */
+    @media (max-width: 1279px) {
+      .hero-section {
+        min-height: 45vh;
+        background-position: center top;
+        /* gradient covers; image is contained + scaled down, not enlarged */
+        background-size: cover, 70%;
+      }
     }
   }
 

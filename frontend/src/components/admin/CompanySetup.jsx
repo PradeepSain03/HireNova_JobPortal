@@ -77,16 +77,16 @@ const CompanySetup = () => {
     return (
         <div>
             <Navbar />
-            <div className='max-w-xl mx-auto my-10'>
+            <div className='max-w-xl mx-auto my-10 px-4'>
                 <form onSubmit={submitHandler}>
-                    <div className='flex items-center gap-5 p-8'>
+                    <div className='flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-8'>
                         <Button onClick={() => navigate("/admin/companies")} variant="outline" className="flex items-center gap-2 text-gray-500 font-semibold">
                             <ArrowLeft />
                             <span>Back</span>
                         </Button>
                         <h1 className='font-bold text-xl'>Company Setup</h1>
                     </div>
-                    <div className='grid grid-cols-2 gap-4'>
+                    <div className='grid grid-cols-1 gap-4 px-4 sm:grid-cols-2 sm:px-8'>
                         <div>
                             <Label>Company Name</Label>
                             <Input

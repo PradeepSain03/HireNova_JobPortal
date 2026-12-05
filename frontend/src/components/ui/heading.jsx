@@ -9,10 +9,10 @@ const Heading = ({
 }) => {
   return (
     <div >
-      <h1 className={`text-4xl font-bold ${className}`}>
+      <h1 className={`text-3xl font-bold sm:text-4xl ${className}`}>
         {text}
         {subText && (
-          <span className={`text-4xl font-bold ${subTextClassname}`}>
+          <span className={`text-3xl font-bold sm:text-4xl ${subTextClassname}`}>
             {subText}
           </span>
         )}
