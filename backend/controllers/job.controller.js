@@ -33,31 +33,91 @@ export const postJob = async (req, res) => {
         console.log(error);
     }
 }
-// student k liye
+/* ------------------------------- helpers -------------------------------- */
+
+const JOBS_PAGE_SIZE = 9;
+
+const escapeRegex = (value = "") =>
+    value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const toPositiveInteger = (value, fallback) => {
+    const parsed = Number(value);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+};
+
+const buildJobQuery = (keyword = "") => {
+    const trimmedKeyword = typeof keyword === "string" ? keyword.trim() : "";
+    if (!trimmedKeyword) return {};
+
+    const keywordRegex = { $regex: escapeRegex(trimmedKeyword), $options: "i" };
+    return {
+        $or: [
+            { title: keywordRegex },
+            { description: keywordRegex },
+            { location: keywordRegex },
+        ],
+    };
+};
+
+/* ------------------------------- student -------------------------------- */
+
 export const getAllJobs = async (req, res) => {
     try {
-        const keyword = req.query.keyword || "";
-        const query = {
-            $or: [
-                { title: { $regex: keyword, $options: "i" } },
-                { description: { $regex: keyword, $options: "i" } },
-            ]
-        };
+        const query = buildJobQuery(req.query.keyword || "");
+
+        const paginationRequested =
+            req.query.page !== undefined ||
+            req.query.limit !== undefined ||
+            req.query.paginated === "true";
+
+        /*
+         * Backwards-compatible mode for Home / Browse / any other consumer that
+         * needs the complete result set. Passing page or limit enables pagination.
+         */
+        if (!paginationRequested) {
+            const jobs = await Job.find(query).populate({
+                path: "company"
+            }).sort({ createdAt: -1 });
+
+            return res.status(200).json({
+                jobs: jobs || [],
+                success: true
+            });
+        }
+
+        const requestedPage = toPositiveInteger(req.query.page, 1);
+        const limit = toPositiveInteger(req.query.limit, JOBS_PAGE_SIZE);
+
+        const totalJobs = await Job.countDocuments(query);
+        const totalPages = Math.max(1, Math.ceil(totalJobs / limit));
+        const currentPage = Math.min(requestedPage, totalPages);
+        const skip = (currentPage - 1) * limit;
+
         const jobs = await Job.find(query).populate({
             path: "company"
-        }).sort({ createdAt: -1 });
-        if (!jobs) {
-            return res.status(404).json({
-                message: "Jobs not found.",
-                success: false
-            })
+        }).sort({ createdAt: -1 }).skip(skip).limit(limit);
+
+        const pagination = {
+            totalJobs,
+            totalPages,
+            currentPage,
+            page: currentPage,
+            limit,
+            hasNextPage: currentPage < totalPages,
+            hasPreviousPage: currentPage > 1,
         };
+
         return res.status(200).json({
-            jobs,
-            success: true
+            jobs: jobs || [],
+            success: true,
+            pagination,
         })
     } catch (error) {
         console.log(error);
+        return res.status(500).json({
+            message: "Failed to fetch jobs.",
+            success: false,
+        })
     }
 }
 // student
