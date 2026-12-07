@@ -82,6 +82,27 @@ const toFiniteNumber = (value) => {
     return Number.isFinite(parsed) ? parsed : null;
 };
 
+const parseExperienceKeyword = (value = "") => {
+    if (typeof value !== "string") return null;
+    const normalized = value.trim().toLowerCase();
+    if (!normalized) return null;
+
+    if (/\b(?:fresher|freshers|no experience|entry.level)\b/.test(normalized)) return 0;
+    if (/^\d+$/.test(normalized)) return Number(normalized);
+
+    const patterns = [
+        /\b(\d+)\s*\+?\s*(?:years?|yrs?|experience|exp)\b/,
+        /\b(?:experience|exp|years?|yrs?|experiencelevel)\s*[:\-]?\s*(\d+)\b/,
+    ];
+
+    for (const pattern of patterns) {
+        const match = normalized.match(pattern);
+        if (match) return Number(match[1]);
+    }
+
+    return null;
+};
+
 const buildJobQuery = (filters = {}) => {
     /* Backwards compatibility for callers that pass a keyword string. */
     const queryFilters = typeof filters === "string"
@@ -98,7 +119,7 @@ const buildJobQuery = (filters = {}) => {
         queryFilters.title ??
         "";
     const profiles = asTrimmedStringArray(profileSource);
-    const searchableFields = ["title", "description", "requirements", "location"];
+    const searchableFields = ["title", "description", "requirements", "location", "jobType"];
 
     const profileConditions = profiles.map((profile) => {
         const profileWords = profile.split(/\s+/).filter(Boolean);
@@ -111,6 +132,13 @@ const buildJobQuery = (filters = {}) => {
 
         return wordConditions.length === 1 ? wordConditions[0] : { $and: wordConditions };
     });
+
+    /* Also let keyword searches match numeric / natural-language experience. */
+    const rawKeyword = Array.isArray(profileSource) ? "" : asTrimmedString(profileSource || "");
+    const keywordExperience = parseExperienceKeyword(rawKeyword);
+    if (keywordExperience !== null && keywordExperience >= 0 && keywordExperience <= MAX_EXPERIENCE_YEARS) {
+        profileConditions.push({ experienceLevel: keywordExperience });
+    }
 
     if (profileConditions.length > 0) {
         conditions.push({ $or: profileConditions });
@@ -282,6 +310,8 @@ export const getJobById = async (req, res) => {
         const jobId = req.params.id;
         const job = await Job.findById(jobId).populate({
             path:"applications"
+        }).populate({
+            path:"company"
         });
         if (!job) {
             return res.status(404).json({

@@ -1,85 +1,564 @@
-import React, { useEffect, useState } from 'react'
-import { Badge } from '../ui/badge'
-import { Button } from '../ui/button'
-import { useParams } from 'react-router-dom';
-import useApi from '@/hooks/useApi';
-import { APPLICATION_API_END_POINT, JOB_API_END_POINT } from '@/utils/constant';
-import { setSingleJob } from '@/redux/jobSlice';
-import { useDispatch, useSelector } from 'react-redux';
-import { toast } from 'sonner';
+import { useEffect, useState } from "react";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import useApi from "@/hooks/useApi";
+import { APPLICATION_API_END_POINT, JOB_API_END_POINT } from "@/utils/constant";
+import { setSingleJob } from "@/redux/jobSlice";
+import { useDispatch, useSelector } from "react-redux";
+import { toast } from "sonner";
+import PropTypes from "prop-types";
+import { cn } from "@/lib/utils";
+import {
+  ArrowLeft,
+  Banknote,
+  Building2,
+  CalendarDays,
+  Check,
+  Clock,
+  ExternalLink,
+  GraduationCap,
+  MapPin,
+  Users,
+} from "lucide-react";
+
+/* ------------------------------- helpers -------------------------------- */
+
+const normalizeRequirements = (value) => {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item || "").trim()).filter(Boolean);
+  }
+  if (typeof value === "string") {
+    return value
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+  return [];
+};
+
+const getInitials = (name = "") => {
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join("");
+  return initials || "C";
+};
+
+const getApplicantId = (application) => {
+  const applicant = application?.applicant;
+  return typeof applicant === "object" ? applicant?._id : applicant;
+};
+
+const hasApplicant = (applications, userId) => {
+  if (!userId || !Array.isArray(applications)) return false;
+  return applications.some(
+    (application) =>
+      String(getApplicantId(application) || "") === String(userId),
+  );
+};
+
+const formatDate = (value) => {
+  if (!value) return "Not specified";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Not specified";
+  return date.toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+};
+
+const formatSalary = (value) => {
+  if (value === null || value === undefined || value === "")
+    return "Not specified";
+  const numericSalary = Number(value);
+  if (!Number.isFinite(numericSalary)) return "Not specified";
+  const salaryInLakh = +(numericSalary / 100000).toFixed(2);
+  return `${salaryInLakh} LPA`;
+};
+
+const formatExperience = (value) => {
+  if (value === null || value === undefined || value === "")
+    return "Not specified";
+  const numericExperience = Number(value);
+  if (!Number.isFinite(numericExperience)) return "Not specified";
+  return `${numericExperience} ${numericExperience === 1 ? "year" : "years"}`;
+};
+
+const safeWebsite = (value = "") => {
+  const website = typeof value === "string" ? value.trim() : "";
+  return /^https?:\/\//i.test(website) ? website : "";
+};
+
+const JobInformationItem = ({ icon: Icon, label, value }) => (
+  <div className="flex items-start gap-3 rounded-xl border border-border bg-background p-2">
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary">
+      <Icon className="h-4.5 w-4.5" aria-hidden="true" />
+    </span>
+    <div className="min-w-0">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p className="mt-1 break-words text-sm font-semibold text-foreground">
+        {value || "Not specified"}
+      </p>
+    </div>
+  </div>
+);
+
+JobInformationItem.propTypes = {
+  icon: PropTypes.elementType.isRequired,
+  label: PropTypes.string.isRequired,
+  value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
+};
+
+/* ------------------------------ component ------------------------------- */
 
 const JobDescription = () => {
-    const {singleJob} = useSelector(store => store.job);
-    const {user} = useSelector(store=>store.auth);
-    const isIntiallyApplied = singleJob?.applications?.some(application => application.applicant === user?._id) || false;
-    const [isApplied, setIsApplied] = useState(isIntiallyApplied);
+  const { singleJob } = useSelector((store) => store.job);
+  const { user } = useSelector((store) => store.auth);
+  const [isApplied, setIsApplied] = useState(false);
+  const [isApplying, setIsApplying] = useState(false);
+  const [isFetching, setIsFetching] = useState(true);
+  const [fetchError, setFetchError] = useState("");
 
-    const params = useParams();
-    const jobId = params.id;
-    const dispatch = useDispatch();
-    const api = useApi();
+  const params = useParams();
+  const jobId = params.id;
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const api = useApi();
 
-    const applyJobHandler = async () => {
-        try {
-            const res = await api.get(`${APPLICATION_API_END_POINT}/apply/${jobId}`);
-            
-            if(res.data.success){
-                setIsApplied(true); // Update the local state
-                const updatedSingleJob = {...singleJob, applications:[...singleJob.applications,{applicant:user?._id}]}
-                dispatch(setSingleJob(updatedSingleJob)); // helps us to real time UI update
-                toast.success(res.data.message);
+  const handleBack = () => {
+    if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
+    else navigate("/jobs");
+  };
 
-            }
-        } catch (error) {
-            toast.error(error.message || "Failed to apply");
-        }
+  const applyJobHandler = async () => {
+    if (isApplied || isApplying) return;
+
+    try {
+      setIsApplying(true);
+      const res = await api.get(`${APPLICATION_API_END_POINT}/apply/${jobId}`);
+
+      if (res.data.success) {
+        setIsApplied(true);
+        const currentApplications = Array.isArray(singleJob?.applications)
+          ? singleJob.applications
+          : [];
+        const updatedSingleJob = {
+          ...singleJob,
+          applications: [...currentApplications, { applicant: user?._id }],
+        };
+        dispatch(setSingleJob(updatedSingleJob));
+        toast.success(res.data.message);
+      }
+    } catch (error) {
+      toast.error(error.message || "Failed to apply");
+    } finally {
+      setIsApplying(false);
     }
+  };
 
-    useEffect(()=>{
-        const fetchSingleJob = async () => {
-            try {
-                const res = await api.get(`${JOB_API_END_POINT}/get/${jobId}`);
-                if(res.data.success){
-                    dispatch(setSingleJob(res.data.job));
-                    setIsApplied(res.data.job.applications.some(application=>application.applicant === user?._id)) // Ensure the state is in sync with fetched data
-                }
-            } catch (error) {
-                console.error(error);
-            }
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchSingleJob = async () => {
+      try {
+        setIsFetching(true);
+        setFetchError("");
+        dispatch(setSingleJob(null));
+
+        const res = await api.get(`${JOB_API_END_POINT}/get/${jobId}`);
+        if (cancelled) return;
+
+        if (res.data.success) {
+          const job = res.data.job || null;
+          dispatch(setSingleJob(job));
+          setIsApplied(hasApplicant(job?.applications, user?._id));
+        } else {
+          setFetchError(res.data.message || "Job not found.");
         }
-        fetchSingleJob(); 
-    },[jobId,dispatch, user?._id, api]);
+      } catch (error) {
+        if (cancelled) return;
+        setFetchError(error.message || "Failed to load job.");
+      } finally {
+        if (!cancelled) setIsFetching(false);
+      }
+    };
 
+    fetchSingleJob();
+    return () => {
+      cancelled = true;
+    };
+  }, [jobId, dispatch, user?._id, api]);
+
+  const job = singleJob;
+  const requirements = normalizeRequirements(job?.requirements);
+  const company = job?.company || {};
+  const companyName = company?.name || "Company";
+  const jobTitle = job?.title || "Job opportunity";
+  const jobType = job?.jobType || "Not specified";
+  const location = job?.location || company?.location || "";
+  const experience = formatExperience(job?.experienceLevel);
+  const salary = formatSalary(job?.salary);
+  const safeCompanyWebsite = safeWebsite(company?.website);
+  const mapLocation = location || company?.location || "";
+  const mapsUrl = mapLocation
+    ? `https://www.google.com/maps?q=${encodeURIComponent(mapLocation)}&output=embed`
+    : "";
+
+  const workProfile = job?.title || job?.jobType || "Not specified";
+
+  if (isFetching && !job) {
     return (
-        <div className='max-w-7xl mx-auto my-10 px-4'>
-            <div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
-                <div>
-                    <h1 className='font-bold text-xl'>{singleJob?.title}</h1>
-                    <div className='flex items-center gap-2 mt-4'>
-                        <Badge className={'text-info font-bold'} variant="ghost">{singleJob?.postion} Positions</Badge>
-                        <Badge className={'text-accent font-bold'} variant="ghost">{singleJob?.jobType}</Badge>
-                        <Badge className={'text-secondary font-bold'} variant="ghost">{singleJob?.salary}LPA</Badge>
-                    </div>
-                </div>
-                <Button
-                onClick={isApplied ? null : applyJobHandler}
-                    disabled={isApplied}
-                    className={`rounded-lg ${isApplied ? 'bg-muted-foreground cursor-not-allowed' : 'bg-secondary hover:bg-primary/90'}`}>
-                    {isApplied ? 'Already Applied' : 'Apply Now'}
-                </Button>
-            </div>
-            <h1 className='border-b-2 border-b-gray-300 font-medium py-4'>Job Description</h1>
-            <div className='my-4'>
-                <h1 className='font-bold my-1'>Role: <span className='pl-4 font-normal text-foreground'>{singleJob?.title}</span></h1>
-                <h1 className='font-bold my-1'>Location: <span className='pl-4 font-normal text-foreground'>{singleJob?.location}</span></h1>
-                <h1 className='font-bold my-1'>Description: <span className='pl-4 font-normal text-foreground'>{singleJob?.description}</span></h1>
-                <h1 className='font-bold my-1'>Experience: <span className='pl-4 font-normal text-foreground'>{singleJob?.experience} yrs</span></h1>
-                <h1 className='font-bold my-1'>Salary: <span className='pl-4 font-normal text-foreground'>{singleJob?.salary}LPA</span></h1>
-                <h1 className='font-bold my-1'>Total Applicants: <span className='pl-4 font-normal text-foreground'>{singleJob?.applications?.length}</span></h1>
-                <h1 className='font-bold my-1'>Posted Date: <span className='pl-4 font-normal text-foreground'>{singleJob?.createdAt.split("T")[0]}</span></h1>
-            </div>
+      <div
+        className="mx-auto flex min-h-[55vh] max-w-7xl items-center justify-center px-4"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-card px-8 py-7 text-center shadow-sm">
+          <span
+            className="h-8 w-8 animate-spin rounded-full border-4 border-primary/20 border-t-primary motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          <p className="text-sm font-medium text-muted-foreground">
+            Loading job details…
+          </p>
         </div>
-    )
-}
+      </div>
+    );
+  }
 
-export default JobDescription
+  if (!job) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-14">
+        <div className="rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
+          <h1 className="text-2xl font-bold text-foreground">
+            {fetchError || "Job not found"}
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            The requested job couldn’t be loaded.
+          </p>
+          <Link
+            to="/jobs"
+            className="mt-5 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+          >
+            Browse jobs
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <article className="min-h-screen bg-background text-foreground">
+      <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleBack}
+          className="rounded-full border-border bg-card px-4 hover:!bg-muted hover:!text-foreground"
+          aria-label="Go back"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back
+        </Button>
+      </div>
+
+      <div className="mx-auto mt-20 max-w-7xl px-4 sm:px-6 lg:px-8 sm:mt-10 md:mt-14">
+        {/* Summary card */}
+        <section
+          className="relative z-10 -mt-10 rounded-2xl border border-border bg-card p-2 shadow-lg shadow-primary/5 sm:p-6"
+          aria-label="Job summary"
+        >
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-4">
+              <Avatar className="h-14 w-14 shrink-0 rounded-xl border border-border bg-primary/5">
+                <AvatarImage
+                  src={company?.logo}
+                  alt={`${companyName} logo`}
+                  className="object-cover"
+                />
+                <AvatarFallback className="rounded-xl bg-primary/10 text-primary">
+                  {getInitials(companyName)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0">
+                <h2 className="mt-1 truncate text-lg font-bold text-foreground sm:text-xl">
+                  {jobTitle}
+                </h2>
+                <p className="truncate text-sm font-medium text-muted-foreground">
+                  {companyName}
+                </p>
+                
+                 {safeCompanyWebsite ? (
+                  <a
+                    href={safeCompanyWebsite}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className=" inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+                  >
+                    Company website{" "}
+                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                ) : null}
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Badge
+                    variant="outline"
+                    className="rounded-full border-primary/30 bg-primary/10 text-primary"
+                  >
+                    {jobType}
+                  </Badge>
+                  {location ? (
+                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                      <MapPin className="h-3.5 w-3.5" />
+                      {location}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              onClick={isApplied ? undefined : applyJobHandler}
+              disabled={isApplied || isApplying}
+              className={cn(
+                "h-11 shrink-0 rounded-xl px-6 font-semibold",
+                isApplied
+                  ? "bg-muted text-muted-foreground hover:!bg-muted hover:!text-muted-foreground"
+                  : "bg-primary text-primary-foreground hover:!bg-primary/90 hover:!text-primary-foreground",
+              )}
+            >
+              {isApplied ? (
+                <Check className="h-4 w-4" aria-hidden="true" />
+              ) : null}
+              {isApplied
+                ? "Already Applied"
+                : isApplying
+                  ? "Applying…"
+                  : "Apply Now"}
+            </Button>
+          </div>
+        </section>
+
+        {fetchError && (
+          <p className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            {fetchError}
+          </p>
+        )}
+
+        <div className="grid gap-8 py-10 lg:grid-cols-[minmax(0,1fr)_330px] lg:items-start">
+          {/* Main content */}
+          <div className="min-w-0 space-y-6 rounded-2xl border border-border bg-card p-2 shadow-sm sm:p-7">
+            <section aria-labelledby="job-description-title">
+              <div className="mb-5 flex items-center gap-3 border-b border-border pb-2">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <Building2 className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
+                <h2
+                  id="job-description-title"
+                  className="text-xl font-bold text-foreground"
+                >
+                  Job Description
+                </h2>
+              </div>
+              {job?.description ? (
+                <p className="whitespace-pre-line text-sm leading-7 text-muted-foreground sm:text-base">
+                  {job.description}
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No job description was provided.
+                </p>
+              )}
+            </section>
+
+            <section aria-labelledby="responsibilities-title">
+              <div className="mb-5 flex items-center gap-3 border-b border-border pb-2">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <Check className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
+                <h2
+                  id="responsibilities-title"
+                  className="text-xl font-bold text-foreground"
+                >
+                  Responsibilities
+                </h2>
+              </div>
+              {requirements.length ? (
+                <ul className="space-y-3">
+                  {requirements.map((item, index) => (
+                    <li
+                      key={`${item}-${index}`}
+                      className="flex items-start gap-3 text-sm leading-6 text-muted-foreground"
+                    >
+                      <span
+                        className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                        aria-hidden="true"
+                      />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No specific responsibilities were listed.
+                </p>
+              )}
+            </section>
+
+            <section aria-labelledby="qualification-title">
+              <div className="mb-5 flex items-center gap-3 border-b border-border pb-2">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <GraduationCap className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
+                <h2
+                  id="qualification-title"
+                  className="text-xl font-bold text-foreground"
+                >
+                  Qualification
+                </h2>
+              </div>
+              {requirements.length ? (
+                <p className="whitespace-pre-line text-sm leading-7 text-muted-foreground sm:text-base">
+                  {requirements.join(", ")}
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No qualification information was provided.
+                </p>
+              )}
+            </section>
+            <section aria-labelledby="background-skills-title">
+              <div className="mb-5 flex items-center gap-3 border-b border-border pb-2">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <GraduationCap className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
+                <h2
+                  id="background-skills-title"
+                  className="text-xl font-bold text-foreground"
+                >
+                  Background, Skills &amp; Experience
+                </h2>
+              </div>
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Experience required
+                  </h3>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                    {experience}
+                  </p>
+                </div>
+                {requirements.length ? (
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground">
+                      Skills &amp; requirements
+                    </h3>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {requirements.map((item, index) => (
+                        <Badge
+                          key={`${item}-${index}`}
+                          variant="outline"
+                          className="rounded-full bg-muted/50 text-foreground"
+                        >
+                          {item}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Work profile
+                  </h3>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                    {workProfile}
+                  </p>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          {/* Right sidebar */}
+          <aside className="space-y-6 lg:sticky lg:top-24">
+            <section
+              className="rounded-2xl border border-border bg-card p-5 shadow-sm"
+              aria-labelledby="job-information-title"
+            >
+              <h2
+                id="job-information-title"
+                className="mb-4 text-lg font-bold text-foreground"
+              >
+                Job Information
+              </h2>
+              <div className="space-y-3">
+                <JobInformationItem
+                  icon={Banknote}
+                  label="Salary"
+                  value={salary}
+                />
+               
+                <JobInformationItem
+                  icon={Clock}
+                  label="Experience"
+                  value={experience}
+                />
+                <JobInformationItem
+                  icon={Users}
+                  label="Openings"
+                  value={job?.position ?? "Not specified"}
+                />
+                <JobInformationItem
+                  icon={CalendarDays}
+                  label="Posted date"
+                  value={formatDate(job?.createdAt)}
+                />
+              </div>
+            </section>
+
+            <section
+              className="rounded-2xl border border-border bg-card p-5 shadow-sm"
+              aria-labelledby="job-location-title"
+            >
+              <h2
+                id="job-location-title"
+                className="mb-3 text-lg font-bold text-foreground"
+              >
+                Job Location
+              </h2>
+              {mapLocation ? (
+                <>
+                  <p className="mb-4 flex items-start gap-2 text-sm leading-5 text-muted-foreground">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    {mapLocation}
+                  </p>
+                  <iframe
+                    title={`Map showing ${mapLocation}`}
+                    src={mapsUrl}
+                    className="h-56 w-full rounded-xl border border-border"
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                </>
+              ) : (
+                <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">
+                  No location was provided.
+                </p>
+              )}
+            </section>
+
+         
+          </aside>
+        </div>
+      </div>
+    </article>
+  );
+};
+
+export default JobDescription;

@@ -27,7 +27,6 @@ import ThemeToggle from './ThemeToggle'
 const studentLinks = [
     { to: '/', label: 'Home', exact: true },
     { to: '/jobs', label: 'Jobs' },
-    { to: '/browse', label: 'Browse' },
 ]
 
 const recruiterLinks = [

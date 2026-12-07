@@ -53,8 +53,9 @@ const CategoryCarousel = () => {
     const navigate = useNavigate();
 
     const searchJobHandler = (query) => {
-        dispatch(setSearchedQuery(query));
-        navigate("/browse");
+        const keyword = query.trim();
+        dispatch(setSearchedQuery(keyword));
+        navigate(keyword ? `/browse?query=${encodeURIComponent(keyword)}` : "/browse");
     }
 
     const renderCategoryButton = (name, key, ariaHidden = false) => (

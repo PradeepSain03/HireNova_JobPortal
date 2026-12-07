@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Button } from '../ui/button'
 import { Search } from 'lucide-react'
 import { useDispatch } from 'react-redux';
@@ -12,8 +12,9 @@ const HeroSection = () => {
     const navigate = useNavigate();
 
     const searchJobHandler = () => {
-        dispatch(setSearchedQuery(query));
-        navigate("/browse");
+        const keyword = query.trim();
+        dispatch(setSearchedQuery(keyword));
+        navigate(keyword ? `/browse?query=${encodeURIComponent(keyword)}` : "/browse");
     }
 
     return (
@@ -26,12 +27,19 @@ const HeroSection = () => {
                 <div className='flex w-[90%] max-w-md shadow-lg border border-border pl-3  rounded-full items-center gap-2 sm:gap-4 mx-auto transition-colors focus-within:border-primary sm:w-[60%] lg:w-[40%]'>
                     <input
                         type="text"
-                        placeholder='Find your dream jobs'
+                        placeholder='Search job, category, location, type, experience...'
+                        value={query}
                         onChange={(e) => setQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                e.preventDefault();
+                                searchJobHandler();
+                            }
+                        }}
                         className='outline-none border-none w-full bg-transparent'
 
                     />
-                    <Button onClick={searchJobHandler} className="rounded-r-full bg-primary ml-2">
+                    <Button type="button" onClick={searchJobHandler} className="rounded-r-full bg-primary ml-2" aria-label="Search jobs">
                         <Search className='h-5 w-5 ' />
                     </Button>
                 </div>
