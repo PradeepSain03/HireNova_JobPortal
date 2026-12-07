@@ -245,11 +245,11 @@
 
 @layer utilities {
   .animate-category-marquee-forward {
-    animation: category-marquee-forward 24s linear infinite;
+    animation: category-marquee-forward 100s linear infinite;
   }
 
   .animate-category-marquee-reverse {
-    animation: category-marquee-reverse 24s linear infinite;
+    animation: category-marquee-reverse 100s linear infinite;
   }
 
   @keyframes category-marquee-forward {

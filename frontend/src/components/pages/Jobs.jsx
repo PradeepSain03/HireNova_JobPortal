@@ -1,31 +1,44 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Navbar from '../shared/Navbar'
 import FilterCard from '../shared/FilterCard'
 import Job from '../home/Job';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import { Check, ChevronLeft, ChevronRight, Loader2, SlidersHorizontal, X } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import useApi from '@/hooks/useApi';
 import { JOB_API_END_POINT } from '@/utils/constant';
 import { cn } from '@/lib/utils';
+import { setSearchedQuery } from '@/redux/jobSlice';
+import {
+    EMPTY_JOB_FILTERS,
+    JOB_FILTER_NAMES,
+    cloneJobFilters,
+    jobFiltersToSearchParams,
+    parseJobFilters,
+    parseJobPage,
+    safeFilterString,
+    sanitizeJobFilterValue,
+} from '@/utils/jobFilters';
 
 const PAGE_SIZE = 9;
 
-const EMPTY_FILTERS = {
-    profile: [],
-    location: [],
-    jobType: '',
-    salary: 0,
-    experience: '',
-};
+const EMPTY_FILTERS = cloneJobFilters(EMPTY_JOB_FILTERS);
 
 /* ------------------------------- helpers -------------------------------- */
 
-const cloneFilters = (source = EMPTY_FILTERS) => ({
-    ...source,
-    profile: [...(source.profile || [])],
-    location: [...(source.location || [])],
-});
+const cloneFilters = cloneJobFilters;
+
+const hasAppliedJobFilters = (params) => {
+    const currentFilters = parseJobFilters(params);
+    return Boolean(
+        currentFilters.profile.length ||
+        currentFilters.location.length ||
+        currentFilters.jobType ||
+        currentFilters.salary > 0 ||
+        currentFilters.experience !== ''
+    );
+};
 
 const getPaginationItems = (currentPage, totalPages) => {
     if (totalPages <= 7) {
@@ -53,37 +66,64 @@ const paginationButtonClass =
 
 const Jobs = () => {
     const { searchedQuery } = useSelector(store => store.job);
+    const dispatch = useDispatch();
     const api = useApi();
 
     const [jobs, setJobs] = useState([]);
-    const [filters, setFilters] = useState(() => ({
-        ...EMPTY_FILTERS,
-        profile: searchedQuery ? [searchedQuery] : [],
-    }));
     const [draftFilters, setDraftFilters] = useState(() => cloneFilters(EMPTY_FILTERS));
     const [filtersOpen, setFiltersOpen] = useState(false);
-    const [page, setPage] = useState(1);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const justClearedRef = useRef(false);
+
+    /* URL query parameters are the source of truth for applied filters + page. */
+    const filters = useMemo(() => parseJobFilters(searchParams), [searchParams]);
+    const page = parseJobPage(searchParams);
 
     const [pagination, setPagination] = useState({
         totalJobs: 0,
         totalPages: 1,
         currentPage: 1,
     });
-    const [loading, setLoading] = useState(true);
+    const [isFetching, setIsFetching] = useState(true);
+    const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
     const [error, setError] = useState('');
 
-    /* keep profile in sync with query intent coming from other pages */
+    /*
+     * Preserve query intent from other pages only when no URL Profile exists.
+     * Explicitly restored/shared URL query parameters always win.
+     */
     useEffect(() => {
-        setFilters((current) => ({
-            ...current,
-            profile: searchedQuery ? [searchedQuery] : [],
-        }));
-    }, [searchedQuery]);
+        const query = safeFilterString(searchedQuery);
+        if (!query) return;
 
-    /* any new keyword/filter starts back at the first page */
+        setSearchParams((currentParams) => {
+            if (currentParams.has('profile')) return currentParams;
+            const currentFilters = parseJobFilters(currentParams);
+            return jobFiltersToSearchParams({ ...currentFilters, profile: [query] }, 1);
+        }, { replace: true });
+    }, [searchedQuery, setSearchParams]);
+
+    /*
+     * Clear-all history boundary: don't let Back walk through filtered/paginated
+     * snapshots accumulated before the user explicitly cleared every filter.
+     */
     useEffect(() => {
-        setPage(1);
-    }, [filters]);
+        const onPopState = () => {
+            if (!justClearedRef.current) return;
+
+            const onJobsPage = window.location.pathname === '/jobs';
+            const currentParams = new URLSearchParams(window.location.search);
+
+            if (onJobsPage && hasAppliedJobFilters(currentParams)) {
+                window.history.back();
+            } else {
+                justClearedRef.current = false;
+            }
+        };
+
+        window.addEventListener('popstate', onPopState);
+        return () => window.removeEventListener('popstate', onPopState);
+    }, []);
 
     /* responsive full-page filters: lock scroll + Escape to discard/close */
     useEffect(() => {
@@ -108,7 +148,7 @@ const Jobs = () => {
 
         const fetchJobs = async () => {
             try {
-                setLoading(true);
+                setIsFetching(true);
                 setError('');
 
                 const res = await api.get(`${JOB_API_END_POINT}/get`, {
@@ -137,19 +177,20 @@ const Jobs = () => {
                         totalPages: returnedPagination.totalPages ?? 1,
                         currentPage,
                     });
-                    setPage(currentPage);
+                    setHasLoadedOnce(true);
+                    if (currentPage !== page) {
+                        setSearchParams(jobFiltersToSearchParams(filters, currentPage));
+                    }
                 } else {
-                    setJobs([]);
-                    setPagination({ totalJobs: 0, totalPages: 1, currentPage: 1 });
+                    /* Keep prior results on request failure; valid empty responses already replace them. */
                     setError(res.data.message || 'Unable to load jobs.');
                 }
             } catch (fetchError) {
                 if (cancelled) return;
-                setJobs([]);
-                setPagination({ totalJobs: 0, totalPages: 1, currentPage: 1 });
+                /* Keep currently rendered jobs while a refresh fails; show an error banner. */
                 setError(fetchError.message || 'Unable to load jobs.');
             } finally {
-                if (!cancelled) setLoading(false);
+                if (!cancelled) setIsFetching(false);
             }
         };
 
@@ -158,14 +199,27 @@ const Jobs = () => {
         return () => {
             cancelled = true;
         };
-    }, [api, page, filters]);
+    }, [api, page, filters, setSearchParams]);
 
     const updateFilter = (name, value) => {
-        setFilters((current) => ({ ...current, [name]: value }));
+        if (!JOB_FILTER_NAMES.has(name)) return;
+
+        justClearedRef.current = false;
+        setSearchParams((currentParams) => {
+            const currentFilters = parseJobFilters(currentParams);
+            return jobFiltersToSearchParams(
+                { ...currentFilters, [name]: sanitizeJobFilterValue(name, value) },
+                1,
+            );
+        });
     };
 
     const updateDraftFilter = (name, value) => {
-        setDraftFilters((current) => ({ ...current, [name]: value }));
+        if (!JOB_FILTER_NAMES.has(name)) return;
+        setDraftFilters((current) => ({
+            ...current,
+            [name]: sanitizeJobFilterValue(name, value),
+        }));
     };
 
     const openFilters = () => {
@@ -174,12 +228,22 @@ const Jobs = () => {
     };
 
     const applyFilters = () => {
-        setFilters(cloneFilters(draftFilters));
+        justClearedRef.current = false;
+        setSearchParams(jobFiltersToSearchParams(draftFilters, 1));
         setFiltersOpen(false);
     };
 
-    const clearAppliedFilters = () => setFilters(cloneFilters(EMPTY_FILTERS));
+    const clearAppliedFilters = () => {
+        /* Replace current filtered history entry; Back cannot restore just-cleared filters. */
+        justClearedRef.current = true;
+        dispatch(setSearchedQuery(''));
+        setSearchParams(new URLSearchParams(), { replace: true });
+    };
     const clearDraftFilters = () => setDraftFilters(cloneFilters(EMPTY_FILTERS));
+    const clearAllFilters = () => {
+        clearDraftFilters();
+        clearAppliedFilters();
+    };
 
     const activeFilterCount =
         (filters.profile?.length || 0) +
@@ -203,8 +267,10 @@ const Jobs = () => {
     const pageItems = getPaginationItems(currentPage, totalPages);
 
     const goToPage = (pageNumber) => {
-        const nextPage = Math.min(Math.max(1, pageNumber), totalPages);
-        setPage(nextPage);
+        justClearedRef.current = false;
+        const requestedPage = Number.isInteger(pageNumber) ? pageNumber : 1;
+        const nextPage = Math.min(Math.max(1, requestedPage), totalPages);
+        setSearchParams(jobFiltersToSearchParams(filters, nextPage));
     };
 
     return (
@@ -254,8 +320,25 @@ const Jobs = () => {
                         />
                     </div>
 
-                    <div className='min-w-0 flex-1 pb-5'>
-                        {loading ? (
+                    <div className='min-w-0 flex-1 pb-5' aria-busy={isFetching} aria-live="polite">
+                        <p className='sr-only' aria-atomic="true">
+                            {isFetching
+                                ? 'Updating jobs.'
+                                : error
+                                    ? error
+                                    : totalJobs === 0
+                                        ? 'No jobs found.'
+                                        : `${totalJobs} jobs found. Showing ${firstShown} to ${lastShown}.`}
+                        </p>
+
+                        {isFetching && hasLoadedOnce && (
+                            <p className='mb-3 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground'>
+                                <Loader2 className='h-3.5 w-3.5 animate-spin motion-reduce:animate-none' aria-hidden="true" />
+                                Updating…
+                            </p>
+                        )}
+
+                        {isFetching && !hasLoadedOnce ? (
                             <div
                                 className='fixed inset-0 z-[60] flex items-center justify-center bg-background/75 p-4 backdrop-blur-sm'
                                 role="status"
@@ -273,7 +356,7 @@ const Jobs = () => {
                                     </div>
                                 </div>
                             </div>
-                        ) : error ? (
+                        ) : error && jobs.length <= 0 ? (
                             <div className='rounded-xl border border-destructive/30 bg-destructive/10 p-8 text-center text-destructive'>
                                 {error}
                             </div>
@@ -283,6 +366,11 @@ const Jobs = () => {
                             </span>
                         ) : (
                             <>
+                                {error && (
+                                    <div className='mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-center text-sm text-destructive'>
+                                        {error}
+                                    </div>
+                                )}
                                 <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'>
                                     {jobs.map((job) => (
                                         <motion.div
@@ -400,7 +488,7 @@ const Jobs = () => {
                             <FilterCard
                                 filters={draftFilters}
                                 onFiltersChange={updateDraftFilter}
-                                onClear={clearDraftFilters}
+                                onClear={clearAllFilters}
                                 applyMode="manual"
                             />
                         </div>
@@ -408,7 +496,7 @@ const Jobs = () => {
                         <footer className='grid shrink-0 grid-cols-[1fr_2fr] gap-3 border-t border-border bg-card px-4 py-3 sm:px-6'>
                             <button
                                 type="button"
-                                onClick={clearDraftFilters}
+                                onClick={clearAllFilters}
                                 className='inline-flex h-11 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-semibold text-muted-foreground transition-colors hover:!bg-muted hover:!text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
                             >
                                 Clear all

@@ -76,7 +76,7 @@ const CategoryCarousel = () => {
         return (
             <div className="overflow-hidden ">
                 <div
-                    className={`flex w-max mt-1 gap-0 ${animationClass} hover:[animation-play-state:paused] motion-reduce:animate-none`}
+                    className={`flex w-max  gap-0 ${animationClass} hover:[animation-play-state:paused] motion-reduce:animate-none`}
                 >
                     {rowItems.map((name, index) => (
                         <div

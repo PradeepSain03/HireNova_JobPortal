@@ -42,24 +42,42 @@ const escapeRegex = (value = "") =>
     value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const toPositiveInteger = (value, fallback) => {
+    if (value === undefined || value === null || value === "" || typeof value === "object") return fallback;
     const parsed = Number(value);
     return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 };
 
+const MAX_FILTER_SELECTIONS = 5;
+const MAX_FILTER_TEXT_LENGTH = 200;
+const MAX_EXPERIENCE_YEARS = 100;
+const MAX_SALARY_LAKH = 10;
+
 const asTrimmedString = (value = "") =>
-    typeof value === "string" ? value.trim() : "";
+    typeof value === "string" ? value.trim().slice(0, MAX_FILTER_TEXT_LENGTH) : "";
 
 const asTrimmedStringArray = (value = "") => {
     const values = Array.isArray(value) ? value : [value];
-    return values
-        .filter((item) => typeof item === "string")
-        .map((item) => item.trim())
-        .filter(Boolean)
-        .slice(0, 5);
+    const seen = new Set();
+    const output = [];
+
+    for (const item of values) {
+        if (typeof item !== "string") continue;
+        const cleaned = item.trim().slice(0, MAX_FILTER_TEXT_LENGTH);
+        if (!cleaned) continue;
+
+        const key = cleaned.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        output.push(cleaned);
+
+        if (output.length >= MAX_FILTER_SELECTIONS) break;
+    }
+
+    return output;
 };
 
 const toFiniteNumber = (value) => {
-    if (value === undefined || value === null || value === "") return null;
+    if (value === undefined || value === null || value === "" || typeof value === "object") return null;
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : null;
 };
@@ -121,9 +139,10 @@ const buildJobQuery = (filters = {}) => {
      * 0 / omitted means no filter; values below 10 return jobs at or below
      * the selected salary; 10 returns jobs paying 1,000,000 INR or more.
      */
-    const salaryInLakh = toFiniteNumber(queryFilters.salary ?? 0);
-    if (salaryInLakh !== null && salaryInLakh > 0) {
-        query.salary = salaryInLakh >= 10
+    const requestedSalaryInLakh = toFiniteNumber(queryFilters.salary ?? 0);
+    if (requestedSalaryInLakh !== null && requestedSalaryInLakh > 0 && Number.isInteger(requestedSalaryInLakh)) {
+        const salaryInLakh = Math.min(requestedSalaryInLakh, MAX_SALARY_LAKH);
+        query.salary = salaryInLakh >= MAX_SALARY_LAKH
             ? { $gte: salaryInLakh * INR_PER_LAKH }
             : { $lte: salaryInLakh * INR_PER_LAKH };
     }
@@ -134,8 +153,15 @@ const buildJobQuery = (filters = {}) => {
         queryFilters.experienceLevel ??
         queryFilters.minExperience;
     const experience = toFiniteNumber(experienceRaw);
-    if (experienceRaw !== undefined && experienceRaw !== null && experienceRaw !== "" && experience !== null && experience >= 0) {
-        query.experienceLevel = { $gte: experience };
+    if (
+        experienceRaw !== undefined &&
+        experienceRaw !== null &&
+        experienceRaw !== "" &&
+        experience !== null &&
+        Number.isInteger(experience) &&
+        experience >= 0
+    ) {
+        query.experienceLevel = { $gte: Math.min(experience, MAX_EXPERIENCE_YEARS) };
     }
 
     return query;
@@ -168,7 +194,8 @@ export const getAllJobs = async (req, res) => {
         }
 
         const requestedPage = toPositiveInteger(req.query.page, 1);
-        const limit = toPositiveInteger(req.query.limit, JOBS_PAGE_SIZE);
+        const requestedLimit = toPositiveInteger(req.query.limit, JOBS_PAGE_SIZE);
+        const limit = Math.min(requestedLimit, JOBS_PAGE_SIZE);
 
         const totalJobs = await Job.countDocuments(query);
         const totalPages = Math.max(1, Math.ceil(totalJobs / limit));
@@ -206,7 +233,12 @@ export const getAllJobs = async (req, res) => {
 /* Autocomplete suggestions for Jobs filters. Returns at most 5 unique values. */
 export const getFilterSuggestions = async (req, res) => {
     try {
-        const fieldName = req.query.field === "location" ? "location" : "title";
+        const requestedField = asTrimmedString(req.query.field || "profile").toLowerCase();
+        if (requestedField !== "profile" && requestedField !== "location") {
+            return res.status(400).json({ success: false, message: "Invalid suggestion field." });
+        }
+
+        const fieldName = requestedField === "location" ? "location" : "title";
         const keyword = asTrimmedString(req.query.query || req.query.q || req.query.search || "");
         const limit = Math.min(toPositiveInteger(req.query.limit, 5), 5);
 
