@@ -1,12 +1,13 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import PropTypes from 'prop-types'
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
 import { cn } from '@/lib/utils'
 import SuggestionMultiSelect from './SuggestionMultiSelect'
 
-const FilterCard = ({ filters, onFiltersChange, onClear }) => {
+const FilterCard = ({ filters, onFiltersChange, onClear, applyMode = 'automatic' }) => {
     const idPrefix = useId();
+    const [resetToken, setResetToken] = useState(0);
     const profileId = `${idPrefix}-profile`;
     const locationId = `${idPrefix}-location`;
     const jobTypeId = `${idPrefix}-job-type`;
@@ -14,6 +15,11 @@ const FilterCard = ({ filters, onFiltersChange, onClear }) => {
     const experienceId = `${idPrefix}-experience`;
 
     const updateFilter = (name, value) => onFiltersChange(name, value);
+
+    const clearFilters = () => {
+        onClear();
+        setResetToken((token) => token + 1);
+    };
 
     const salaryValue = Number(filters.salary) || 0;
     const hasActiveFilters = Boolean(
@@ -31,12 +37,12 @@ const FilterCard = ({ filters, onFiltersChange, onClear }) => {
             : `Up to ${salaryValue} lakh`;
 
     return (
-        <aside className='w-full space-y-5 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40'>
+        <aside className='w-full space-y-5 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40 '>
             <div className='flex items-center justify-between gap-3'>
                 <h1 className='font-bold text-lg'>Filter Jobs</h1>
                 <button
                     type="button"
-                    onClick={onClear}
+                    onClick={clearFilters}
                     disabled={!hasActiveFilters}
                     className='rounded-md px-2 py-1 text-xs font-medium text-primary transition-colors hover:!bg-primary/10 hover:!text-primary disabled:pointer-events-none disabled:opacity-40'
                 >
@@ -53,6 +59,7 @@ const FilterCard = ({ filters, onFiltersChange, onClear }) => {
                 field="profile"
                 value={filters.profile}
                 onChange={(value) => updateFilter('profile', value)}
+                resetToken={resetToken}
                 hint="Type to see suggestions; choose up to 5."
             />
 
@@ -64,6 +71,7 @@ const FilterCard = ({ filters, onFiltersChange, onClear }) => {
                 field="location"
                 value={filters.location}
                 onChange={(value) => updateFilter('location', value)}
+                resetToken={resetToken}
                 hint="Type a location; choose up to 5."
             />
 
@@ -146,7 +154,9 @@ const FilterCard = ({ filters, onFiltersChange, onClear }) => {
             </div>
 
             <p className={cn('text-xs text-muted-foreground', !hasActiveFilters && 'hidden')}>
-                Filters are applied automatically; results reset to page 1.
+                {applyMode === 'manual'
+                    ? 'Your selections will be applied when you click Apply.'
+                    : 'Filters are applied automatically; results reset to page 1.'}
             </p>
         </aside>
     )
@@ -162,6 +172,7 @@ FilterCard.propTypes = {
     }).isRequired,
     onFiltersChange: PropTypes.func.isRequired,
     onClear: PropTypes.func.isRequired,
+    applyMode: PropTypes.oneOf(['automatic', 'manual']),
 }
 
 export default FilterCard

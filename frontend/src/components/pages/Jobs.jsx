@@ -85,6 +85,24 @@ const Jobs = () => {
         setPage(1);
     }, [filters]);
 
+    /* responsive full-page filters: lock scroll + Escape to discard/close */
+    useEffect(() => {
+        if (!filtersOpen) return undefined;
+
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') setFiltersOpen(false);
+        };
+
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+            document.body.style.overflow = previousOverflow;
+            document.removeEventListener('keydown', onKeyDown);
+        };
+    }, [filtersOpen]);
+
     useEffect(() => {
         let cancelled = false;
 
@@ -142,6 +160,41 @@ const Jobs = () => {
         };
     }, [api, page, filters]);
 
+    const updateFilter = (name, value) => {
+        setFilters((current) => ({ ...current, [name]: value }));
+    };
+
+    const updateDraftFilter = (name, value) => {
+        setDraftFilters((current) => ({ ...current, [name]: value }));
+    };
+
+    const openFilters = () => {
+        setDraftFilters(cloneFilters(filters));
+        setFiltersOpen(true);
+    };
+
+    const applyFilters = () => {
+        setFilters(cloneFilters(draftFilters));
+        setFiltersOpen(false);
+    };
+
+    const clearAppliedFilters = () => setFilters(cloneFilters(EMPTY_FILTERS));
+    const clearDraftFilters = () => setDraftFilters(cloneFilters(EMPTY_FILTERS));
+
+    const activeFilterCount =
+        (filters.profile?.length || 0) +
+        (filters.location?.length || 0) +
+        (filters.jobType ? 1 : 0) +
+        (Number(filters.salary) > 0 ? 1 : 0) +
+        (filters.experience !== '' && filters.experience !== null && filters.experience !== undefined ? 1 : 0);
+
+    const filterShortcuts = [
+        { label: 'Profile', active: Boolean(filters.profile?.length) },
+        { label: 'Location', active: Boolean(filters.location?.length) },
+        { label: 'Salary', active: Number(filters.salary) > 0 },
+        { label: 'All Filters', active: activeFilterCount > 0 },
+    ];
+
     const currentPage = pagination.currentPage || page || 1;
     const totalPages = Math.max(1, pagination.totalPages || 1);
     const totalJobs = pagination.totalJobs || 0;
@@ -159,11 +212,45 @@ const Jobs = () => {
             <Navbar />
             <div className='max-w-7xl mx-auto mt-5 px-4'>
                 <div className='flex flex-col gap-5 lg:flex-row'>
-                    <div className='w-full shrink-0 lg:w-72'>
+                    {/* Mobile + tablet: compact horizontal filter bar */}
+                    <div className='mb-1 w-full lg:hidden'>
+                        <div className='-mx-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
+                            <div className='flex min-w-max snap-x snap-mandatory items-center gap-2'>
+                                <button
+                                    type="button"
+                                    onClick={openFilters}
+                                    className='inline-flex shrink-0 snap-start items-center gap-2 rounded-full border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:!bg-primary/90 hover:!text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                                >
+                                    <SlidersHorizontal className='h-4 w-4' aria-hidden="true" />
+                                    Filters{activeFilterCount ? ` (${activeFilterCount})` : ''}
+                                </button>
+
+                                {filterShortcuts.map((shortcut) => (
+                                    <button
+                                        type="button"
+                                        key={shortcut.label}
+                                        onClick={openFilters}
+                                        className={cn(
+                                            'inline-flex shrink-0 snap-start items-center gap-1.5 rounded-full border bg-card px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:!bg-primary/10 hover:!text-primary hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                            shortcut.active
+                                                ? 'border-primary/40 bg-primary/10 text-primary'
+                                                : 'border-border',
+                                        )}
+                                    >
+                                        {shortcut.label}
+                                        {shortcut.label === 'All Filters' && activeFilterCount ? ` (${activeFilterCount})` : ''}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Desktop sidebar */}
+                    <div className='hidden w-full shrink-0 lg:block lg:w-72 h-screen sticky top-20 overflow-y-auto scrollbar-thin scrollbar-thumb-neutral-400 scrollbar-track-transparent hover:scrollbar-thumb-neutral-500 dark:scrollbar-thumb-neutral-600 dark:hover:scrollbar-thumb-neutral-500'>
                         <FilterCard
                             filters={filters}
-                            onFiltersChange={(name, value) => setFilters((current) => ({ ...current, [name]: value }))}
-                            onClear={() => setFilters({ ...EMPTY_FILTERS })}
+                            onFiltersChange={updateFilter}
+                            onClear={clearAppliedFilters}
                         />
                     </div>
 
@@ -284,6 +371,60 @@ const Jobs = () => {
                     </div>
                 </div>
             </div>
+
+            {/* Mobile + tablet full-page filters; changes apply only on Apply */}
+            {filtersOpen && (
+                <div
+                    className='fixed inset-0 z-[70] bg-background lg:hidden'
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="responsive-filters-title"
+                >
+                    <div className='flex h-[100dvh] w-full flex-col'>
+                        <header className='flex shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-4 py-4 sm:px-6'>
+                            <div>
+                                <h2 id="responsive-filters-title" className='text-xl font-bold text-foreground'>Filters</h2>
+                                <p className='mt-0.5 text-xs text-muted-foreground'>Choose your filters, then apply.</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setFiltersOpen(false)}
+                                className='inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:!bg-muted hover:!text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                                aria-label="Close filters"
+                            >
+                                <X className='h-5 w-5' aria-hidden="true" />
+                            </button>
+                        </header>
+
+                        <div className='min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6'>
+                            <FilterCard
+                                filters={draftFilters}
+                                onFiltersChange={updateDraftFilter}
+                                onClear={clearDraftFilters}
+                                applyMode="manual"
+                            />
+                        </div>
+
+                        <footer className='grid shrink-0 grid-cols-[1fr_2fr] gap-3 border-t border-border bg-card px-4 py-3 sm:px-6'>
+                            <button
+                                type="button"
+                                onClick={clearDraftFilters}
+                                className='inline-flex h-11 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-semibold text-muted-foreground transition-colors hover:!bg-muted hover:!text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                            >
+                                Clear all
+                            </button>
+                            <button
+                                type="button"
+                                onClick={applyFilters}
+                                className='inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:!bg-primary/90 hover:!text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                            >
+                                <Check className='h-4 w-4' aria-hidden="true" />
+                                Apply
+                            </button>
+                        </footer>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }

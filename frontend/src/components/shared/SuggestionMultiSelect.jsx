@@ -17,6 +17,7 @@ const SuggestionMultiSelect = ({
     field,
     value = [],
     onChange,
+    resetToken = 0,
     hint,
 }) => {
     const api = useApi();
@@ -38,6 +39,15 @@ const SuggestionMultiSelect = ({
     const availableSuggestions = suggestions
         .filter((suggestion) => !isSelected(suggestion))
         .slice(0, MAX_SUGGESTIONS);
+
+    /* Reset unsaved query + suggestions when the parent clears all filters. */
+    useEffect(() => {
+        if (resetToken === 0) return;
+        setDraft('');
+        setSuggestions([]);
+        setOpen(false);
+        setFailed(false);
+    }, [resetToken]);
 
     /* Fetch autocomplete suggestions only; these requests do not filter jobs. */
     useEffect(() => {
@@ -211,6 +221,7 @@ SuggestionMultiSelect.propTypes = {
     field: PropTypes.oneOf(['profile', 'location']).isRequired,
     value: PropTypes.arrayOf(PropTypes.string).isRequired,
     onChange: PropTypes.func.isRequired,
+    resetToken: PropTypes.number,
     hint: PropTypes.string,
 }
 
