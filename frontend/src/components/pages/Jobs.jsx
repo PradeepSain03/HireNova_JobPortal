@@ -4,14 +4,28 @@ import FilterCard from '../shared/FilterCard'
 import Job from '../home/Job';
 import { useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Loader2, SlidersHorizontal, X } from 'lucide-react';
 import useApi from '@/hooks/useApi';
 import { JOB_API_END_POINT } from '@/utils/constant';
 import { cn } from '@/lib/utils';
 
 const PAGE_SIZE = 9;
 
+const EMPTY_FILTERS = {
+    profile: [],
+    location: [],
+    jobType: '',
+    salary: 0,
+    experience: '',
+};
+
 /* ------------------------------- helpers -------------------------------- */
+
+const cloneFilters = (source = EMPTY_FILTERS) => ({
+    ...source,
+    profile: [...(source.profile || [])],
+    location: [...(source.location || [])],
+});
 
 const getPaginationItems = (currentPage, totalPages) => {
     if (totalPages <= 7) {
@@ -42,7 +56,14 @@ const Jobs = () => {
     const api = useApi();
 
     const [jobs, setJobs] = useState([]);
+    const [filters, setFilters] = useState(() => ({
+        ...EMPTY_FILTERS,
+        profile: searchedQuery ? [searchedQuery] : [],
+    }));
+    const [draftFilters, setDraftFilters] = useState(() => cloneFilters(EMPTY_FILTERS));
+    const [filtersOpen, setFiltersOpen] = useState(false);
     const [page, setPage] = useState(1);
+
     const [pagination, setPagination] = useState({
         totalJobs: 0,
         totalPages: 1,
@@ -51,10 +72,18 @@ const Jobs = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
+    /* keep profile in sync with query intent coming from other pages */
+    useEffect(() => {
+        setFilters((current) => ({
+            ...current,
+            profile: searchedQuery ? [searchedQuery] : [],
+        }));
+    }, [searchedQuery]);
+
     /* any new keyword/filter starts back at the first page */
     useEffect(() => {
         setPage(1);
-    }, [searchedQuery]);
+    }, [filters]);
 
     useEffect(() => {
         let cancelled = false;
@@ -66,7 +95,13 @@ const Jobs = () => {
 
                 const res = await api.get(`${JOB_API_END_POINT}/get`, {
                     query: {
-                        keyword: searchedQuery || '',
+                        profile: filters.profile || [],
+                        location: filters.location || [],
+                        jobType: (filters.jobType || '').trim(),
+                        salary: Number(filters.salary) > 0 ? Number(filters.salary) : undefined,
+                        experience: filters.experience === '' || filters.experience === null
+                            ? undefined
+                            : Number(filters.experience),
                         page,
                         limit: PAGE_SIZE,
                     },
@@ -105,7 +140,7 @@ const Jobs = () => {
         return () => {
             cancelled = true;
         };
-    }, [api, page, searchedQuery]);
+    }, [api, page, filters]);
 
     const currentPage = pagination.currentPage || page || 1;
     const totalPages = Math.max(1, pagination.totalPages || 1);
@@ -125,7 +160,11 @@ const Jobs = () => {
             <div className='max-w-7xl mx-auto mt-5 px-4'>
                 <div className='flex flex-col gap-5 lg:flex-row'>
                     <div className='w-full shrink-0 lg:w-72'>
-                        <FilterCard />
+                        <FilterCard
+                            filters={filters}
+                            onFiltersChange={(name, value) => setFilters((current) => ({ ...current, [name]: value }))}
+                            onClear={() => setFilters({ ...EMPTY_FILTERS })}
+                        />
                     </div>
 
                     <div className='min-w-0 flex-1 pb-5'>

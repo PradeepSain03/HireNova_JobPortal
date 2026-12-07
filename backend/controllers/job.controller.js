@@ -36,6 +36,7 @@ export const postJob = async (req, res) => {
 /* ------------------------------- helpers -------------------------------- */
 
 const JOBS_PAGE_SIZE = 9;
+const INR_PER_LAKH = 100000;
 
 const escapeRegex = (value = "") =>
     value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -45,25 +46,106 @@ const toPositiveInteger = (value, fallback) => {
     return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 };
 
-const buildJobQuery = (keyword = "") => {
-    const trimmedKeyword = typeof keyword === "string" ? keyword.trim() : "";
-    if (!trimmedKeyword) return {};
+const asTrimmedString = (value = "") =>
+    typeof value === "string" ? value.trim() : "";
 
-    const keywordRegex = { $regex: escapeRegex(trimmedKeyword), $options: "i" };
-    return {
-        $or: [
-            { title: keywordRegex },
-            { description: keywordRegex },
-            { location: keywordRegex },
-        ],
-    };
+const asTrimmedStringArray = (value = "") => {
+    const values = Array.isArray(value) ? value : [value];
+    return values
+        .filter((item) => typeof item === "string")
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .slice(0, 5);
+};
+
+const toFiniteNumber = (value) => {
+    if (value === undefined || value === null || value === "") return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+};
+
+const buildJobQuery = (filters = {}) => {
+    /* Backwards compatibility for callers that pass a keyword string. */
+    const queryFilters = typeof filters === "string"
+        ? { keyword: filters }
+        : (filters || {});
+    const query = {};
+    const conditions = [];
+
+    /* Profile / keyword search: one OR group per selected profile. */
+    const profileSource =
+        queryFilters.profile ??
+        queryFilters.keyword ??
+        queryFilters.search ??
+        queryFilters.title ??
+        "";
+    const profiles = asTrimmedStringArray(profileSource);
+    const searchableFields = ["title", "description", "requirements", "location"];
+
+    const profileConditions = profiles.map((profile) => {
+        const profileWords = profile.split(/\s+/).filter(Boolean);
+        const wordConditions = profileWords.map((word) => {
+            const wordRegex = { $regex: escapeRegex(word), $options: "i" };
+            return {
+                $or: searchableFields.map((field) => ({ [field]: wordRegex })),
+            };
+        });
+
+        return wordConditions.length === 1 ? wordConditions[0] : { $and: wordConditions };
+    });
+
+    if (profileConditions.length > 0) {
+        conditions.push({ $or: profileConditions });
+    }
+
+    /* Location: any selected location matches. */
+    const locations = asTrimmedStringArray(queryFilters.location);
+    const locationConditions = locations.map((location) => ({
+        location: { $regex: escapeRegex(location), $options: "i" },
+    }));
+
+    if (locationConditions.length > 0) {
+        conditions.push({ $or: locationConditions });
+    }
+
+    if (conditions.length > 0) query.$and = conditions;
+
+    /* Type of job: Full Time, Part Time, Work From Home, etc. */
+    const jobType = asTrimmedString(queryFilters.jobType || queryFilters.type || queryFilters.job_type);
+    if (jobType) {
+        query.jobType = { $regex: escapeRegex(jobType), $options: "i" };
+    }
+
+    /*
+     * Salary is stored in INR. `salary` receives a salary ceiling in lakh.
+     * 0 / omitted means no filter; values below 10 return jobs at or below
+     * the selected salary; 10 returns jobs paying 1,000,000 INR or more.
+     */
+    const salaryInLakh = toFiniteNumber(queryFilters.salary ?? 0);
+    if (salaryInLakh !== null && salaryInLakh > 0) {
+        query.salary = salaryInLakh >= 10
+            ? { $gte: salaryInLakh * INR_PER_LAKH }
+            : { $lte: salaryInLakh * INR_PER_LAKH };
+    }
+
+    /* Minimum years of experience. */
+    const experienceRaw =
+        queryFilters.experience ??
+        queryFilters.experienceLevel ??
+        queryFilters.minExperience;
+    const experience = toFiniteNumber(experienceRaw);
+    if (experienceRaw !== undefined && experienceRaw !== null && experienceRaw !== "" && experience !== null && experience >= 0) {
+        query.experienceLevel = { $gte: experience };
+    }
+
+    return query;
 };
 
 /* ------------------------------- student -------------------------------- */
 
 export const getAllJobs = async (req, res) => {
     try {
-        const query = buildJobQuery(req.query.keyword || "");
+        const query = buildJobQuery(req.query);
 
         const paginationRequested =
             req.query.page !== undefined ||
@@ -120,6 +202,48 @@ export const getAllJobs = async (req, res) => {
         })
     }
 }
+
+/* Autocomplete suggestions for Jobs filters. Returns at most 5 unique values. */
+export const getFilterSuggestions = async (req, res) => {
+    try {
+        const fieldName = req.query.field === "location" ? "location" : "title";
+        const keyword = asTrimmedString(req.query.query || req.query.q || req.query.search || "");
+        const limit = Math.min(toPositiveInteger(req.query.limit, 5), 5);
+
+        const match = keyword
+            ? { [fieldName]: { $regex: escapeRegex(keyword), $options: "i" } }
+            : {};
+
+        const values = await Job.distinct(fieldName, match);
+        const seen = new Set();
+        const suggestions = [];
+
+        for (const value of values) {
+            if (typeof value !== "string") continue;
+            const suggestion = value.trim();
+            if (!suggestion) continue;
+
+            const key = suggestion.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            suggestions.push(suggestion);
+        }
+
+        suggestions.sort((a, b) => a.localeCompare(b));
+
+        return res.status(200).json({
+            success: true,
+            suggestions: suggestions.slice(0, limit),
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to fetch suggestions.",
+        });
+    }
+}
+
 // student
 export const getJobById = async (req, res) => {
     try {

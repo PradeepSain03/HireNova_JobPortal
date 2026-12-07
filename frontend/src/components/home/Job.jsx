@@ -1,4 +1,4 @@
-import React from 'react'
+import PropTypes from 'prop-types'
 import { Button } from '../ui/button'
 import { Bookmark, MapPin, Building2 } from 'lucide-react'
 import { Avatar, AvatarImage, AvatarFallback } from '../ui/avatar'
@@ -19,7 +19,11 @@ const Job = ({ job }) => {
 
     const daysAgo = daysAgoFunction(job?.createdAt);
     const postedLabel = daysAgo === null ? null : daysAgo === 0 ? "Today" : `${daysAgo} days ago`;
-    const location = job?.company?.location || job?.location;
+    const location =  job?.location;
+    const numericSalary = Number(job?.salary);
+    const salaryInLakh = Number.isFinite(numericSalary)
+        ? +(numericSalary / 100000).toFixed(2)
+        : job?.salary;
 
     return (
         <div className='flex h-full flex-col rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary hover:shadow-xl'>
@@ -56,7 +60,7 @@ const Job = ({ job }) => {
             <div className='flex flex-wrap items-center gap-2 mt-4'>
                 <Badge className='rounded-full border-transparent bg-primary/10 font-semibold text-primary hover:bg-primary/10' variant="ghost">{job?.position} Positions</Badge>
                 <Badge className='rounded-full border-transparent bg-accent/10 font-semibold text-accent hover:bg-accent/10' variant="ghost">{job?.jobType}</Badge>
-                <Badge className='rounded-full border-transparent bg-secondary/10 font-semibold text-secondary hover:bg-secondary/10' variant="ghost">{job?.salary}LPA</Badge>
+                <Badge className='rounded-full border-transparent bg-secondary/10 font-semibold text-secondary hover:bg-secondary/10' variant="ghost">{salaryInLakh}LPA</Badge>
             </div>
 
             {/* footer actions */}
@@ -66,6 +70,23 @@ const Job = ({ job }) => {
             </div>
         </div>
     )
+}
+
+Job.propTypes = {
+    job: PropTypes.shape({
+        _id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+        createdAt: PropTypes.string,
+        location: PropTypes.string,
+        salary: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+        title: PropTypes.string,
+        description: PropTypes.string,
+        position: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+        jobType: PropTypes.string,
+        company: PropTypes.shape({
+            logo: PropTypes.string,
+            name: PropTypes.string,
+        }),
+    }).isRequired,
 }
 
 export default Job
