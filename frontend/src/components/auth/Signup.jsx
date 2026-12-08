@@ -9,7 +9,7 @@ import useApi from '@/hooks/useApi'
 import { USER_API_END_POINT } from '@/utils/constant'
 import { toast } from 'sonner'
 import { useDispatch, useSelector } from 'react-redux'
-import { setLoading } from '@/redux/authSlice'
+import { setLoading, setUser } from '@/redux/authSlice'
 import { Loader2 } from 'lucide-react'
 
 const Signup = () => {
@@ -49,7 +49,9 @@ const Signup = () => {
             dispatch(setLoading(true));
             const res = await api.post(`${USER_API_END_POINT}/register`, formData);
             if (res.data.success) {
-                navigate("/login");
+                // Backend logs the new user in; go straight to completing the profile.
+                if (res.data.user) dispatch(setUser(res.data.user));
+                navigate("/profile", { state: { startEditing: true } });
                 toast.success(res.data.message);
             }
         } catch (error) {
@@ -61,9 +63,9 @@ const Signup = () => {
 
     useEffect(()=>{
         if(user){
-            navigate("/");
+            navigate("/profile", { state: { startEditing: true } });
         }
-    },[])
+    },[navigate,user])
     return (
         <div>
             <Navbar />

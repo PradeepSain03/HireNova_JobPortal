@@ -1,22 +1,66 @@
 import { User } from "../models/user.model.js";
+import { Job } from "../models/job.model.js";
+import { AreaOfInterest } from "../models/areasOfInterest.model.js";
+import { Skill } from "../models/skill.model.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import getDataUri from "../utils/datauri.js";
 import cloudinary from "../utils/cloudinary.js";
 
+const trimValue = (value) => (value === null || value === undefined ? "" : String(value).trim());
+
+const parseSkills = (skills) => {
+    if (!skills) return [];
+    if (Array.isArray(skills)) return skills.map((skill) => trimValue(skill)).filter(Boolean);
+    return String(skills).split(",").map((skill) => skill.trim()).filter(Boolean);
+};
+
+const CURRENTLY_LOOKING_FOR_OPTIONS = ['Internship', 'Job'];
+const WORK_MODE_OPTIONS = ['In-Office', 'Work From Home', 'Hybrid'];
+
+const OPTIONAL_PROFILE_FIELDS = [
+    'address',
+    'education',
+    'experience',
+    'currentCompany',
+    'designation',
+    'linkedin',
+    'portfolio',
+    'dateOfBirth',
+    'userType',
+    'studentClass',
+    'collegeName',
+    'stream',
+    'startYear',
+    'endYear',
+    'breakReason',
+    'breakDuration',
+    'currentlyLookingFor',
+    'workMode',
+];
+
 export const register = async (req, res) => {
     try {
-        const { fullname, email, phoneNumber, password, role } = req.body;
-         
+        const { fullname, email, phoneNumber, password, role, bio, skills, location } = req.body;
+
         if (!fullname || !email || !phoneNumber || !password || !role) {
             return res.status(400).json({
                 message: "Something is missing",
                 success: false
             });
         };
+
         const file = req.file;
-        const fileUri = getDataUri(file);
-        const cloudResponse = await cloudinary.uploader.upload(fileUri.content);
+
+        // A profile picture is optional; only hit Cloudinary when a file was actually sent.
+        let profilePhoto = "";
+        if (file) {
+            const fileUri = getDataUri(file);
+            const cloudResponse = await cloudinary.uploader.upload(fileUri.content, {
+                folder: "jobportal/profile-photos",
+            });
+            profilePhoto = cloudResponse.secure_url;
+        }
 
         const user = await User.findOne({ email });
         if (user) {
@@ -27,23 +71,55 @@ export const register = async (req, res) => {
         }
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        await User.create({
+        const profile = {
+            profilePhoto,
+            skills: parseSkills(skills),
+            location: trimValue(location),
+            gender: parseSkills(req.body.gender),
+            languages: parseSkills(req.body.languages),
+        };
+
+        if (bio !== undefined) profile.bio = trimValue(bio);
+        for (const field of OPTIONAL_PROFILE_FIELDS) {
+            if (req.body[field] !== undefined && req.body[field] !== null) {
+                profile[field] = trimValue(req.body[field]);
+            }
+        }
+
+        const createdUser = await User.create({
             fullname,
+            lastName: trimValue(req.body.lastName),
             email,
             phoneNumber,
             password: hashedPassword,
             role,
-            profile:{
-                profilePhoto:cloudResponse.secure_url,
-            }
+            profile,
         });
 
-        return res.status(201).json({
+        // Auto-login so the new user can immediately fill in / update their profile page.
+        const token = await jwt.sign({ userId: createdUser._id }, process.env.SECRET_KEY, { expiresIn: '1d' });
+
+        const safeUser = {
+            _id: createdUser._id,
+            fullname: createdUser.fullname,
+            lastName: createdUser.lastName || "",
+            email: createdUser.email,
+            phoneNumber: createdUser.phoneNumber,
+            role: createdUser.role,
+            profile: createdUser.profile,
+        }
+
+        return res.status(201).cookie("token", token, { maxAge: 1 * 24 * 60 * 60 * 1000, httpsOnly: true, sameSite: 'strict' }).json({
             message: "Account created successfully.",
-            success: true
+            success: true,
+            user: safeUser,
         });
     } catch (error) {
         console.log(error);
+        return res.status(500).json({
+            message: error.message || "Unable to create account.",
+            success: false,
+        });
     }
 }
 export const login = async (req, res) => {
@@ -86,6 +162,7 @@ export const login = async (req, res) => {
         user = {
             _id: user._id,
             fullname: user.fullname,
+            lastName: user.lastName || "",
             email: user.email,
             phoneNumber: user.phoneNumber,
             role: user.role,
@@ -111,21 +188,14 @@ export const logout = async (req, res) => {
         console.log(error);
     }
 }
+const getUploadedFile = (req, fieldName) => {
+    if (req.files?.[fieldName]?.[0]) return req.files[fieldName][0];
+    if (req.file?.fieldname === fieldName) return req.file;
+    return undefined;
+};
+
 export const updateProfile = async (req, res) => {
     try {
-        const { fullname, email, phoneNumber, bio, skills } = req.body;
-        
-        const file = req.file;
-        // cloudinary ayega idhar
-        const fileUri = getDataUri(file);
-        const cloudResponse = await cloudinary.uploader.upload(fileUri.content);
-
-
-
-        let skillsArray;
-        if(skills){
-            skillsArray = skills.split(",");
-        }
         const userId = req.id; // middleware authentication
         let user = await User.findById(userId);
 
@@ -135,25 +205,105 @@ export const updateProfile = async (req, res) => {
                 success: false
             })
         }
-        // updating data
-        if(fullname) user.fullname = fullname
-        if(email) user.email = email
-        if(phoneNumber)  user.phoneNumber = phoneNumber
-        if(bio) user.profile.bio = bio
-        if(skills) user.profile.skills = skillsArray
-      
-        // resume comes later here...
-        // if(cloudResponse){
-        //     user.profile.resume = cloudResponse.secure_url // save the cloudinary url
-        //     user.profile.resumeOriginalName = file.originalname // Save the original file name
-        // }
 
+        if (!user.profile) user.profile = {};
+
+        // Required personal details. Every other personal detail is optional.
+        if (req.body.fullname !== undefined) {
+            const name = trimValue(req.body.fullname);
+            if (!name) return res.status(400).json({ message: "First name is required.", success: false });
+            user.fullname = name;
+        }
+        if (req.body.lastName !== undefined) {
+            user.lastName = req.body.lastName === null ? "" : trimValue(req.body.lastName);
+        }
+        if (req.body.email !== undefined) {
+            const emailAddress = trimValue(req.body.email);
+            if (!emailAddress) return res.status(400).json({ message: "Email is required.", success: false });
+            user.email = emailAddress;
+        }
+        if (req.body.phoneNumber !== undefined) {
+            const phone = trimValue(req.body.phoneNumber);
+            if (!phone) return res.status(400).json({ message: "Contact number is required.", success: false });
+            user.phoneNumber = phone;
+        }
+
+        // `location` lives inside profile; render/collect it on the profile page.
+        if (req.body.location !== undefined) {
+            user.profile.location = req.body.location === null ? "" : trimValue(req.body.location);
+        }
+
+        if (
+            req.body.currentlyLookingFor !== undefined
+            && req.body.currentlyLookingFor !== ""
+            && !CURRENTLY_LOOKING_FOR_OPTIONS.includes(trimValue(req.body.currentlyLookingFor))
+        ) {
+            return res.status(400).json({ message: "Please choose Internship or Job.", success: false });
+        }
+        if (
+            req.body.workMode !== undefined
+            && req.body.workMode !== ""
+            && !WORK_MODE_OPTIONS.includes(trimValue(req.body.workMode))
+        ) {
+            return res.status(400).json({ message: "Please select In-Office, Work From Home, or Hybrid.", success: false });
+        }
+
+        const personalFields = ['bio', ...OPTIONAL_PROFILE_FIELDS];
+        for (const field of personalFields) {
+            if (req.body[field] !== undefined) {
+                user.profile[field] = req.body[field] === null ? "" : trimValue(req.body[field]);
+            }
+        }
+
+        if (req.body.skills !== undefined) {
+            user.profile.skills = req.body.skills === null ? [] : parseSkills(req.body.skills);
+        }
+        if (req.body.gender !== undefined) {
+            user.profile.gender = req.body.gender === null ? [] : parseSkills(req.body.gender);
+        }
+        if (req.body.languages !== undefined) {
+            user.profile.languages = req.body.languages === null ? [] : parseSkills(req.body.languages);
+        }
+        if (req.body.areasOfInterest !== undefined) {
+            const areasOfInterest = req.body.areasOfInterest === null ? [] : parseSkills(req.body.areasOfInterest);
+            if (areasOfInterest.length > 5) {
+                return res.status(400).json({ message: "You can select up to 5 areas of interest.", success: false });
+            }
+            user.profile.areasOfInterest = areasOfInterest;
+        }
+
+        // Profile picture: accept `profilePhoto`, or legacy `file` when it is an image.
+        const legacyFile = getUploadedFile(req, 'file');
+        const legacyImage = legacyFile?.mimetype?.startsWith('image/') ? legacyFile : undefined;
+        const legacyDocument = legacyFile && !legacyImage ? legacyFile : undefined;
+
+        const profilePhotoFile = getUploadedFile(req, 'profilePhoto') || legacyImage;
+        if (profilePhotoFile) {
+            const fileUri = getDataUri(profilePhotoFile);
+            const cloudResponse = await cloudinary.uploader.upload(fileUri.content, {
+                folder: "jobportal/profile-photos",
+            });
+            user.profile.profilePhoto = cloudResponse.secure_url;
+        }
+
+        // Resume: accept `resume`, or legacy `file` when it is not an image.
+        const resumeFile = getUploadedFile(req, 'resume') || legacyDocument;
+        if (resumeFile) {
+            const fileUri = getDataUri(resumeFile);
+            const cloudResponse = await cloudinary.uploader.upload(fileUri.content, {
+                folder: "jobportal/resumes",
+                resource_type: "raw",
+            });
+            user.profile.resume = cloudResponse.secure_url;
+            user.profile.resumeOriginalName = resumeFile.originalname || "Resume";
+        }
 
         await user.save();
 
         user = {
             _id: user._id,
             fullname: user.fullname,
+            lastName: user.lastName || "",
             email: user.email,
             phoneNumber: user.phoneNumber,
             role: user.role,
@@ -167,5 +317,135 @@ export const updateProfile = async (req, res) => {
         })
     } catch (error) {
         console.log(error);
+        return res.status(500).json({
+            message: error.message || "Unable to update profile.",
+            success: false
+        });
     }
 }
+
+/* ----------------------- profile interest suggestions ----------------------- */
+
+const escapeRegex = (value = "") =>
+    value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export const searchProfileInterests = async (req, res) => {
+    try {
+        const query = trimValue(req.query.q || req.query.search || req.query.query);
+        const matcher = query ? new RegExp(escapeRegex(query), "i") : null;
+
+        const jobFilter = matcher
+            ? { requirements: matcher }
+            : {};
+        const userFilter = matcher
+            ? {
+                $or: [
+                    { "profile.skills": matcher },
+                    { "profile.areasOfInterest": matcher },
+                ],
+            }
+            : {};
+
+        const interestFilter = matcher
+            ? {
+                isActive: true,
+                $or: [
+                    { name: matcher },
+                    { slug: matcher },
+                ],
+            }
+            : { isActive: true };
+
+        const [interestDocs, jobDocs, userDocs] = await Promise.all([
+            AreaOfInterest.find(interestFilter).select("name").limit(50).lean(),
+            Job.find(jobFilter).select("requirements").limit(50).lean(),
+            User.find(userFilter).select("profile.skills profile.areasOfInterest").limit(50).lean(),
+        ]);
+
+        const suggestions = [];
+        const seen = new Set();
+
+        const addSuggestion = (rawValue) => {
+            const value = trimValue(rawValue);
+            if (!value) return;
+            if (matcher && !matcher.test(value)) return;
+
+            const key = value.toLowerCase();
+            if (seen.has(key)) return;
+
+            seen.add(key);
+            suggestions.push(value);
+        };
+
+        for (const interest of interestDocs) addSuggestion(interest.name);
+
+        for (const job of jobDocs) {
+            for (const requirement of job.requirements || []) {
+                // Requirements are often stored as comma-separated items.
+                String(requirement || "").split(",").forEach(addSuggestion);
+            }
+        }
+
+        for (const person of userDocs) {
+            for (const skill of person.profile?.skills || []) addSuggestion(skill);
+            for (const interest of person.profile?.areasOfInterest || []) addSuggestion(interest);
+        }
+
+        return res.status(200).json({
+            success: true,
+            suggestions: suggestions.slice(0, 20),
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            message: error.message || "Unable to search interests.",
+            success: false,
+            suggestions: [],
+        });
+    }
+};
+
+export const searchProfileSkills = async (req, res) => {
+    try {
+        const query = trimValue(req.query.q || req.query.search || req.query.query);
+        const matcher = query ? new RegExp(escapeRegex(query), "i") : null;
+
+        const filter = matcher
+            ? {
+                isActive: true,
+                $or: [
+                    { name: matcher },
+                    { slug: matcher },
+                ],
+            }
+            : { isActive: true };
+
+        const skillDocs = await Skill.find(filter).select("name").limit(50).lean();
+
+        const suggestions = [];
+        const seen = new Set();
+
+        for (const skill of skillDocs) {
+            const value = trimValue(skill.name);
+            if (!value) continue;
+
+            const key = value.toLowerCase();
+            if (seen.has(key)) continue;
+
+            seen.add(key);
+            suggestions.push(value);
+        }
+
+        return res.status(200).json({
+            success: true,
+            suggestions,
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            message: error.message || "Unable to search skills.",
+            success: false,
+            suggestions: [],
+        });
+    }
+};

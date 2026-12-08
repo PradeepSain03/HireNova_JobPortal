@@ -5,13 +5,17 @@ const userSchema = new mongoose.Schema({
         type: String,
         required: true
     },
+    lastName: {
+        type: String,
+        default: ""
+    },
     email: {
         type: String,
         required: true,
         unique: true
     },
     phoneNumber: {
-        type: Number,
+        type: String,
         required: true
     },
     password:{
@@ -32,7 +36,30 @@ const userSchema = new mongoose.Schema({
         profilePhoto:{
             type:String,
             default:""
-        }
+        },
+        // Optional personal details collected on the profile page.
+        location:{type:String},
+        address:{type:String},
+        education:{type:String},
+        experience:{type:String},
+        currentCompany:{type:String},
+        designation:{type:String},
+        linkedin:{type:String},
+        portfolio:{type:String},
+        dateOfBirth:{type:String},
+        gender:[{type:String}],
+        languages:[{type:String}],
+        userType:{type:String},
+        studentClass:{type:String},
+        collegeName:{type:String},
+        stream:{type:String},
+        startYear:{type:String},
+        endYear:{type:String},
+        breakReason:{type:String},
+        breakDuration:{type:String},
+        areasOfInterest:[{type:String}],
+        currentlyLookingFor:{type:String},
+        workMode:{type:String}
     },
 },{timestamps:true});
 export const User = mongoose.model('User', userSchema);

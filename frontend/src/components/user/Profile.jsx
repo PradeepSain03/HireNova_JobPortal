@@ -1,70 +1,1337 @@
-import React, { useState } from 'react'
+import { useEffect, useState } from 'react'
+import PropTypes from 'prop-types'
 import Navbar from '../shared/Navbar'
-import { Avatar, AvatarImage } from '../ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar'
 import { Button } from '../ui/button'
-import { Contact, Mail, Pen } from 'lucide-react'
-import { Badge } from '../ui/badge'
+import { Input } from '../ui/input'
 import { Label } from '../ui/label'
+import { Camera, Loader2, Save, X } from 'lucide-react'
 import AppliedJobTable from './AppliedJobTable'
-import UpdateProfileDialog from './UpdateProfileDialog'
-import { useSelector } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
+import useApi from '@/hooks/useApi'
+import { USER_API_END_POINT } from '@/utils/constant'
+import { setUser } from '@/redux/authSlice'
+import { toast } from 'sonner'
 import useGetAppliedJobs from '@/hooks/useGetAppliedJobs'
+import { useLocation } from 'react-router-dom'
 
-// const skills = ["Html", "Css", "Javascript", "Reactjs"]
-const isResume = true;
+/* ------------------------------- constants ------------------------------- */
+
+const GENDER_OPTIONS = ['Male', 'Female', 'Other'];
+
+const LANGUAGE_OPTIONS = [
+    'Hindi',
+    'English',
+    'Bengali',
+    'Tamil',
+    'Telugu',
+    'Marathi',
+    'Gujarati',
+    'Kannada',
+    'Malayalam',
+    'Punjabi',
+];
+
+const TYPE_OPTIONS = [
+    'Student',
+    'Fresher',
+    'Working Professional',
+    'Working Women Return from Break',
+];
+
+const STUDENT_CLASS_OPTIONS = ['10th', '12th', 'College'];
+
+const FRESHER_EXPERIENCE_OPTIONS = ['0', '1', '2', '3'];
+
+const MAX_AREAS_OF_INTEREST = 5;
+
+const CURRENTLY_LOOKING_FOR_OPTIONS = ['Internship', 'Job'];
+
+const WORK_MODE_OPTIONS = ['In-Office', 'Work From Home', 'Hybrid'];
+
+const PROFESSIONAL_TYPES = [
+    'Fresher',
+    'Working Professional',
+    'Working Women Return from Break',
+];
+
+/* -------------------------------- helpers -------------------------------- */
+
+const multiValue = (value) => {
+    if (Array.isArray(value)) return value;
+    if (!value) return [];
+    return String(value).split(",").map((item) => item.trim()).filter(Boolean);
+};
+
+const buildInput = (user) => ({
+    fullname: user?.fullname || "",
+    lastName: user?.lastName || "",
+    email: user?.email || "",
+    phoneNumber: user?.phoneNumber || "",
+    location: user?.profile?.location || "",
+    gender: multiValue(user?.profile?.gender)[0] || "",
+    languages: multiValue(user?.profile?.languages),
+    userType: user?.profile?.userType || "",
+    studentClass: user?.profile?.studentClass || "",
+    collegeName: user?.profile?.collegeName || "",
+    stream: user?.profile?.stream || "",
+    startYear: user?.profile?.startYear || "",
+    endYear: user?.profile?.endYear || "",
+    experience: user?.profile?.experience || "",
+    currentCompany: user?.profile?.currentCompany || "",
+    designation: user?.profile?.designation || "",
+    breakReason: user?.profile?.breakReason || "",
+    breakDuration: user?.profile?.breakDuration || "",
+    profilePhotoFile: null,
+});
+
+const STEP1_COMPARE_FIELDS = [
+    'fullname',
+    'lastName',
+    'email',
+    'phoneNumber',
+    'location',
+    'gender',
+    'languages',
+    'userType',
+    'studentClass',
+    'collegeName',
+    'stream',
+    'startYear',
+    'endYear',
+    'experience',
+    'currentCompany',
+    'designation',
+    'breakReason',
+    'breakDuration',
+];
+
+const cloneStep1 = (value) => ({
+    ...value,
+    languages: Array.isArray(value?.languages) ? [...value.languages] : [],
+    profilePhotoFile: value?.profilePhotoFile || null,
+});
+
+const cloneMoreDetails = (value) => ({
+    areasOfInterest: Array.isArray(value?.areasOfInterest) ? [...value.areasOfInterest] : [],
+    skills: Array.isArray(value?.skills) ? [...value.skills] : [],
+    currentlyLookingFor: value?.currentlyLookingFor || "",
+    workMode: value?.workMode || "",
+});
+
+const buildMoreDetails = (user) => ({
+    areasOfInterest: multiValue(user?.profile?.areasOfInterest).slice(0, MAX_AREAS_OF_INTEREST),
+    skills: multiValue(user?.profile?.skills),
+    currentlyLookingFor: user?.profile?.currentlyLookingFor || "",
+    workMode: user?.profile?.workMode || "",
+});
+
+const getInitials = (name = '') => {
+    const initials = name
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join('')
+    return initials || 'U'
+}
+
+const isFilled = (value) => String(value ?? "").trim().length > 0;
+
+/* ------------------------------ form pieces ------------------------------ */
+
+const TextField = ({
+    id,
+    name,
+    label,
+    type = "text",
+    value,
+    onChange,
+    placeholder = "",
+    required = false,
+    hint = "",
+    autoComplete = "",
+    className = "",
+    readOnly = false,
+}) => (
+    <div className={`space-y-1.5 ${className}`}>
+        <Label htmlFor={id}>
+            {label}
+            {required ? <span className="text-destructive"> *</span> : null}
+        </Label>
+        <Input
+            id={id}
+            name={name}
+            type={type}
+            value={value ?? ""}
+            onChange={onChange}
+            placeholder={placeholder}
+            required={required}
+            autoComplete={autoComplete}
+            readOnly={readOnly}
+        />
+        {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+    </div>
+);
+
+TextField.propTypes = {
+    id: PropTypes.string.isRequired,
+    name: PropTypes.string.isRequired,
+    label: PropTypes.string.isRequired,
+    type: PropTypes.string,
+    value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    onChange: PropTypes.func.isRequired,
+    placeholder: PropTypes.string,
+    required: PropTypes.bool,
+    hint: PropTypes.string,
+    autoComplete: PropTypes.string,
+    className: PropTypes.string,
+    readOnly: PropTypes.bool,
+};
+
+const TextAreaField = ({ id, name, label, value, onChange, placeholder = "", required = false, className = "" }) => (
+    <div className={`space-y-1.5 ${className}`}>
+        <Label htmlFor={id}>
+            {label}
+            {required ? <span className="text-destructive"> *</span> : null}
+        </Label>
+        <textarea
+            id={id}
+            name={name}
+            value={value ?? ""}
+            onChange={onChange}
+            placeholder={placeholder}
+            required={required}
+            rows={4}
+            className="flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        />
+    </div>
+);
+
+TextAreaField.propTypes = {
+    id: PropTypes.string.isRequired,
+    name: PropTypes.string.isRequired,
+    label: PropTypes.string.isRequired,
+    value: PropTypes.string,
+    onChange: PropTypes.func.isRequired,
+    placeholder: PropTypes.string,
+    required: PropTypes.bool,
+    className: PropTypes.string,
+};
+
+const Section = ({ title, description, children }) => (
+    <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <div className="mb-5">
+            <h2 className="text-base font-semibold text-foreground">{title}</h2>
+            {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </section>
+);
+
+Section.propTypes = {
+    title: PropTypes.string.isRequired,
+    description: PropTypes.string,
+    children: PropTypes.node.isRequired,
+};
+
+const ChoiceGroup = ({ name, label, value = "", options, onSelect, multiple = false, required = false, className = "" }) => {
+    const selectedValues = multiple
+        ? (Array.isArray(value) ? value : multiValue(value))
+        : value;
+
+    const isSelected = (option) => (
+        multiple
+            ? selectedValues.includes(option)
+            : selectedValues === option
+    );
+
+    const handleSelect = (option) => {
+        if (!multiple) {
+            onSelect(name, option);
+            return;
+        }
+        const nextValues = isSelected(option)
+            ? selectedValues.filter((item) => item !== option)
+            : [...selectedValues, option];
+        onSelect(name, nextValues);
+    };
+
+    return (
+        <div className={`space-y-1.5 ${className}`}>
+            <Label>
+                {label}
+                {required ? <span className="text-destructive"> *</span> : null}
+            </Label>
+            <div
+                className="flex flex-wrap gap-2"
+                role={multiple ? "group" : "radiogroup"}
+                aria-label={label}
+                aria-required={required || undefined}
+            >
+                {options.map((option) => {
+                    const selected = isSelected(option);
+                    return (
+                        <button
+                            key={option}
+                            type="button"
+                            role={multiple ? undefined : "radio"}
+                            aria-pressed={multiple ? selected : undefined}
+                            aria-checked={multiple ? undefined : selected}
+                            onClick={() => handleSelect(option)}
+                            className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+                                selected
+                                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                                    : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:bg-primary/5 hover:text-foreground"
+                            }`}
+                        >
+                            {option}
+                        </button>
+                    );
+                })}
+            </div>
+        </div>
+    );
+};
+
+ChoiceGroup.propTypes = {
+    name: PropTypes.string.isRequired,
+    label: PropTypes.string.isRequired,
+    value: PropTypes.oneOfType([PropTypes.string, PropTypes.arrayOf(PropTypes.string)]),
+    options: PropTypes.arrayOf(PropTypes.string).isRequired,
+    onSelect: PropTypes.func.isRequired,
+    multiple: PropTypes.bool,
+    required: PropTypes.bool,
+    className: PropTypes.string,
+};
+
+/* --------------------------------- page ---------------------------------- */
 
 const Profile = () => {
     useGetAppliedJobs();
-    const [open, setOpen] = useState(false);
+    const location = useLocation();
+    const [mode, setMode] = useState(location.state?.startEditing ? 'editing' : 'viewing'); // viewing | editing
+    const [loading, setLoading] = useState(false);
+    const [step, setStep] = useState(1);
+    const [reviewState, setReviewState] = useState('form'); // form | review | editing
     const {user} = useSelector(store=>store.auth);
+    const [input, setInput] = useState(() => buildInput(user));
+    const [originalStep1, setOriginalStep1] = useState(() => cloneStep1(buildInput(user)));
+    const [moreDetails, setMoreDetails] = useState(() => buildMoreDetails(user));
+    const [originalMoreDetails, setOriginalMoreDetails] = useState(() => cloneMoreDetails(buildMoreDetails(user)));
+    const [photoPreview, setPhotoPreview] = useState(user?.profile?.profilePhoto || "");
+    const dispatch = useDispatch();
+    const api = useApi();
+
+    // Area-of-interest search
+    const [searchTerm, setSearchTerm] = useState("");
+    const [suggestions, setSuggestions] = useState([]);
+    const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+    const [searchError, setSearchError] = useState("");
+
+    // Skill search + multi-select
+    const [skillSearchTerm, setSkillSearchTerm] = useState("");
+    const [skillSuggestions, setSkillSuggestions] = useState([]);
+    const [skillSuggestionsLoading, setSkillSuggestionsLoading] = useState(false);
+    const [skillSearchError, setSkillSearchError] = useState("");
+
+    useEffect(() => {
+        setInput(buildInput(user));
+        setMoreDetails(buildMoreDetails(user));
+        setPhotoPreview(user?.profile?.profilePhoto || "");
+    }, [user]);
+
+    const changeEventHandler = (e) => {
+        const { name, value } = e.target;
+        setInput((prev) => ({ ...prev, [name]: value }));
+    }
+    const setFieldValue = (name, value) => {
+        setInput((prev) => ({ ...prev, [name]: value }));
+    }
+
+    const setMoreDetailsField = (name, value) => {
+        setMoreDetails((prev) => ({ ...prev, [name]: value }));
+    }
+
+    // Search real values in the database (job requirements, skills and saved interests).
+    useEffect(() => {
+        const query = searchTerm.trim();
+        if (!query) {
+            setSuggestions([]);
+            setSearchError("");
+            return;
+        }
+
+        let cancelled = false;
+        const timer = setTimeout(async () => {
+            try {
+                setSuggestionsLoading(true);
+                setSearchError("");
+                const res = await api.get(
+                    `${USER_API_END_POINT}/profile/interests/search`,
+                    { query: { q: query } },
+                );
+                if (!cancelled) setSuggestions(res.data.suggestions || []);
+            } catch (error) {
+                if (!cancelled) {
+                    setSuggestions([]);
+                    setSearchError(error.message || "Unable to search interests.");
+                }
+            } finally {
+                if (!cancelled) setSuggestionsLoading(false);
+            }
+        }, 250);
+
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+        };
+    }, [api, searchTerm]);
+
+    // Search active skills in the dedicated `skills` database collection.
+    useEffect(() => {
+        const query = skillSearchTerm.trim();
+        if (!query) {
+            setSkillSuggestions([]);
+            setSkillSearchError("");
+            return;
+        }
+
+        let cancelled = false;
+        const timer = setTimeout(async () => {
+            try {
+                setSkillSuggestionsLoading(true);
+                setSkillSearchError("");
+                const res = await api.get(
+                    `${USER_API_END_POINT}/profile/skills/search`,
+                    { query: { q: query } },
+                );
+                if (!cancelled) setSkillSuggestions(res.data.suggestions || []);
+            } catch (error) {
+                if (!cancelled) {
+                    setSkillSuggestions([]);
+                    setSkillSearchError(error.message || "Unable to search skills.");
+                }
+            } finally {
+                if (!cancelled) setSkillSuggestionsLoading(false);
+            }
+        }, 250);
+
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+        };
+    }, [api, skillSearchTerm]);
+
+    const selectInterest = (value) => {
+        const interest = String(value || "").trim();
+        if (!interest) return;
+
+        setMoreDetails((prev) => {
+            if (prev.areasOfInterest.length >= MAX_AREAS_OF_INTEREST) {
+                toast.error("You can select up to 5 areas of interest.");
+                return prev;
+            }
+            if (prev.areasOfInterest.some((item) => item.toLowerCase() === interest.toLowerCase())) return prev;
+            return { ...prev, areasOfInterest: [...prev.areasOfInterest, interest] };
+        });
+        setSearchTerm("");
+        setSuggestions([]);
+    }
+
+    const removeInterest = (value) => {
+        setMoreDetails((prev) => ({
+            ...prev,
+            areasOfInterest: prev.areasOfInterest.filter((item) => item !== value),
+        }));
+    }
+
+    const visibleSuggestions = suggestions.filter((suggestion) => (
+        !moreDetails.areasOfInterest.some((item) => item.toLowerCase() === String(suggestion).toLowerCase())
+    ));
+
+    const selectSkill = (value) => {
+        const skill = String(value || "").trim();
+        if (!skill) return;
+
+        setMoreDetails((prev) => {
+            if (prev.skills.some((item) => item.toLowerCase() === skill.toLowerCase())) return prev;
+            return { ...prev, skills: [...prev.skills, skill] };
+        });
+        setSkillSearchTerm("");
+        setSkillSuggestions([]);
+    }
+
+    const removeSkill = (value) => {
+        setMoreDetails((prev) => ({
+            ...prev,
+            skills: prev.skills.filter((item) => item !== value),
+        }));
+    }
+
+    const visibleSkillSuggestions = skillSuggestions.filter((suggestion) => (
+        !moreDetails.skills.some((item) => item.toLowerCase() === String(suggestion).toLowerCase())
+    ));
+
+    const profilePhotoChangeHandler = (e) => {
+        const file = e.target.files?.[0];
+        setInput((prev) => ({ ...prev, profilePhotoFile: file || null }))
+        if (file) setPhotoPreview(URL.createObjectURL(file));
+        else setPhotoPreview(user?.profile?.profilePhoto || "");
+    }
+
+    const type = input.userType;
+    const showProfessionalDetails = PROFESSIONAL_TYPES.includes(type);
+    const showCollegeDetails = type === 'Student'
+        ? input.studentClass === 'College'
+        : showProfessionalDetails;
+    const isWorkingWomenReturn = type === 'Working Women Return from Break';
+
+    const fail = (message) => {
+        toast.error(message);
+        return false;
+    };
+
+    const requireText = (field, message) => {
+        if (!isFilled(input[field])) return fail(message);
+        return true;
+    };
+
+    const hasStep1Changes = () => {
+        if (input.profilePhotoFile) return true;
+
+        return STEP1_COMPARE_FIELDS.some((field) => {
+            const originalValue = originalStep1[field];
+            const currentValue = input[field];
+
+            if (Array.isArray(originalValue) || Array.isArray(currentValue)) {
+                return JSON.stringify(originalValue || []) !== JSON.stringify(currentValue || []);
+            }
+            return (originalValue ?? "") !== (currentValue ?? "");
+        });
+    };
+
+    const submitPersonalDetails = async (e) => {
+        e.preventDefault();
+
+        if (!requireText('fullname', "First name is required.")) return;
+        if (!requireText('email', "Email is required.")) return;
+        if (!requireText('phoneNumber', "Contact number is required.")) return;
+        if (!requireText('location', "Current city is required.")) return;
+        if (!requireText('gender', "Please select your gender.")) return;
+        if (!Array.isArray(input.languages) || input.languages.length === 0) {
+            fail("Please select at least one language.");
+            return;
+        }
+        if (!requireText('userType', "Please select a type.")) return;
+
+        if (type === 'Student') {
+            if (!requireText('studentClass', "Please select your class.")) return;
+        }
+
+        if (showCollegeDetails) {
+            if (!requireText('collegeName', "College name is required.")) return;
+            if (!requireText('stream', "Stream is required.")) return;
+            if (!requireText('startYear', "College start year is required.")) return;
+            if (!requireText('endYear', "College end year is required.")) return;
+        }
+
+        if (showProfessionalDetails) {
+            if (!requireText('experience', "Experience is required.")) return;
+            if (type === 'Fresher' && !FRESHER_EXPERIENCE_OPTIONS.includes(String(input.experience))) {
+                fail("Please select experience: 0, 1, 2, or 3.");
+                return;
+            }
+            if (!requireText('currentCompany', "Company name is required.")) return;
+            if (!requireText('designation', "Role is required.")) return;
+        }
+
+        if (isWorkingWomenReturn) {
+            if (!requireText('breakReason', "Break reason is required.")) return;
+            if (!requireText('breakDuration', "Break duration is required.")) return;
+        }
+
+        // Unchanged Step 1: don't call the API; just continue to More Details.
+        if (!hasStep1Changes()) {
+            setReviewState('form');
+            
+            setOriginalMoreDetails(cloneMoreDetails(moreDetails));
+            setStep(2);
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("fullname", input.fullname.trim());
+        formData.append("lastName", input.lastName?.trim() || "");
+        formData.append("email", input.email.trim());
+        formData.append("phoneNumber", String(input.phoneNumber).trim());
+        formData.append("location", input.location.trim());
+        formData.append("gender", input.gender);
+        formData.append("languages", input.languages.join(","));
+        formData.append("userType", input.userType);
+
+        if (type === 'Student') {
+            formData.append("studentClass", input.studentClass);
+        }
+
+        if (showCollegeDetails) {
+            formData.append("collegeName", input.collegeName.trim());
+            formData.append("stream", input.stream.trim());
+            formData.append("startYear", String(input.startYear).trim());
+            formData.append("endYear", String(input.endYear).trim());
+        }
+
+        if (showProfessionalDetails) {
+            formData.append("experience", String(input.experience).trim());
+            formData.append("currentCompany", input.currentCompany.trim());
+            formData.append("designation", input.designation.trim());
+        }
+
+        if (isWorkingWomenReturn) {
+            formData.append("breakReason", input.breakReason.trim());
+            formData.append("breakDuration", input.breakDuration.trim());
+        }
+
+        if (input.profilePhotoFile) formData.append("profilePhoto", input.profilePhotoFile);
+
+        try {
+            setLoading(true);
+            const res = await api.post(`${USER_API_END_POINT}/profile/update`, formData);
+            if (res.data.success) {
+                dispatch(setUser(res.data.user));
+                setOriginalStep1(cloneStep1({ ...input, profilePhotoFile: null }));
+                setReviewState('form');
+                   // Confirm personal details, then collect more details.
+                setOriginalMoreDetails(cloneMoreDetails(moreDetails));   // Step 2 starts from its already-saved values.
+                setStep(2);
+                toast.success(res.data.message);
+            }
+        } catch (error) {
+            toast.error(error.message || "Failed to update profile");
+        } finally{
+            setLoading(false);
+        }
+    }
+
+    const hasMoreDetailsChanges = () => {
+        return (
+            JSON.stringify(originalMoreDetails.areasOfInterest || []) !== JSON.stringify(moreDetails.areasOfInterest || [])
+            || JSON.stringify(originalMoreDetails.skills || []) !== JSON.stringify(moreDetails.skills || [])
+            || (originalMoreDetails.currentlyLookingFor || "") !== (moreDetails.currentlyLookingFor || "")
+            || (originalMoreDetails.workMode || "") !== (moreDetails.workMode || "")
+        );
+    };
+
+    const closeEditing = () => {
+        setMode('viewing');
+        setStep(1);
+        setReviewState('form');
+        
+    };
+
+    const submitMoreDetails = async (e) => {
+        e.preventDefault();
+
+        if (moreDetails.areasOfInterest.length === 0) {
+            fail("Please select at least one area of interest.");
+            return;
+        }
+        if (moreDetails.areasOfInterest.length > MAX_AREAS_OF_INTEREST) {
+            fail("You can select up to 5 areas of interest.");
+            return;
+        }
+        if (!moreDetails.currentlyLookingFor) {
+            fail("Please choose what you are currently looking for.");
+            return;
+        }
+        if (!moreDetails.workMode) {
+            fail("Please select a work mode.");
+            return;
+        }
+
+        // One Step 2 action: changed entries call API; unchanged entries just close + view.
+        if (!hasMoreDetailsChanges()) {
+            closeEditing();
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("areasOfInterest", moreDetails.areasOfInterest.join(","));
+        formData.append("skills", moreDetails.skills.join(","));
+        formData.append("currentlyLookingFor", moreDetails.currentlyLookingFor);
+        formData.append("workMode", moreDetails.workMode);
+
+        try {
+            setLoading(true);
+            const res = await api.post(`${USER_API_END_POINT}/profile/update`, formData);
+            if (res.data.success) {
+                dispatch(setUser(res.data.user));
+                setOriginalMoreDetails(cloneMoreDetails(moreDetails));
+                
+                setReviewState('form');
+                setStep(1);
+                setMode('viewing');   // Final view shows every saved detail read-only.
+                toast.success(res.data.message);
+            }
+        } catch (error) {
+            toast.error(error.message || "Failed to save details");
+        } finally{
+            setLoading(false);
+        }
+    }
+
+    const roleLabel = user?.role === 'recruiter' ? 'Recruiter' : 'Student';
+
+    const startEditing = () => {
+        const freshStep1 = cloneStep1(buildInput(user));
+        setInput(freshStep1);
+        setOriginalStep1(cloneStep1(freshStep1));   // Compare against saved Step 1 values.
+        const freshMoreDetails = cloneMoreDetails(buildMoreDetails(user));
+        setMoreDetails(freshMoreDetails);
+        setOriginalMoreDetails(cloneMoreDetails(freshMoreDetails));   // Compare against saved Step 2 values.
+        setMode('editing');
+        setStep(1);             // Editing always starts at Personal Details...
+        setReviewState('form');
+        
+    };
+
+    const displayReviewValue = (value) => {
+        if (Array.isArray(value)) return value.length ? value.join(", ") : "Not provided";
+        return isFilled(value) ? String(value).trim() : "Not provided";
+    };
+
+    const reviewFields = [
+        { label: "First Name", value: input.fullname },
+        { label: "Last Name", value: input.lastName },
+        { label: "Email", value: input.email },
+        { label: "Contact Number", value: input.phoneNumber },
+        { label: "Current City", value: input.location },
+        { label: "Gender", value: input.gender },
+        { label: "Languages Known", value: input.languages },
+        { label: "Type", value: input.userType },
+        { label: "Account Role", value: roleLabel },
+        ...(type === 'Student' ? [
+            { label: "Class", value: input.studentClass },
+        ] : []),
+        ...(showCollegeDetails ? [
+            { label: "College Name", value: input.collegeName },
+            { label: "Stream", value: input.stream },
+            { label: "College Start Year", value: input.startYear },
+            { label: "College End Year", value: input.endYear },
+        ] : []),
+        ...(showProfessionalDetails ? [
+            { label: "Experience (years)", value: input.experience },
+            { label: "Company Name", value: input.currentCompany },
+            { label: "Role", value: input.designation },
+        ] : []),
+    ];
+
+    if (isWorkingWomenReturn) {
+        reviewFields.push(
+            { label: "Break Reason", value: input.breakReason },
+            { label: "Break Duration", value: input.breakDuration },
+        );
+    }
+
+    reviewFields.push({
+        label: "Profile Picture",
+        value: input.profilePhotoFile?.name || (photoPreview ? "Uploaded / current picture" : ""),
+    });
+
+    const moreReviewFields = [
+        { label: "Skills", value: moreDetails.skills },
+        { label: "Area(s) of Interest", value: moreDetails.areasOfInterest },
+        { label: "Currently Looking For", value: moreDetails.currentlyLookingFor },
+        { label: "Work Mode", value: moreDetails.workMode },
+    ];
 
     return (
-        <div>
+        <div className="min-h-screen bg-background">
             <Navbar />
-            <div className='max-w-4xl mx-4 sm:mx-auto bg-card border border-border rounded-2xl my-5 p-4 sm:p-8 transition-colors hover:border-primary'>
-                <div className='flex justify-between gap-3'>
-                    <div className='flex items-center gap-4 min-w-0'>
-                        <Avatar className="h-24 w-24">
-                            <AvatarImage src="https://www.shutterstock.com/image-vector/circle-line-simple-design-logo-600nw-2174926871.jpg" alt="profile" />
+            <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+                {/* ------------------------------ header ------------------------------ */}
+                <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <p className="text-sm font-semibold text-primary">My profile</p>
+                        <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                            {mode === 'viewing' ? "Personal Details" : step === 1 ? "Personal Details" : "More Details"}
+                        </h1>
+                        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+                            {mode === 'viewing' ? (
+                                "Your complete profile is shown in view mode. Click Edit to update any details."
+                            ) : step === 1 ? (
+                                <>
+                                    Tell us a little about yourself. Fields marked with <span className="text-destructive">*</span> are required;
+                                    profile picture is recommended.
+                                </>
+                            ) : (
+                                "Choose your interests, what you are looking for, and how you prefer to work."
+                            )}
+                        </p>
+                    </div>
+                    <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
+                        <Avatar className="h-12 w-12">
+                            <AvatarImage src={photoPreview} alt={user?.fullname || "profile"} />
+                            <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
+                                {getInitials(user?.fullname || input.fullname)}
+                            </AvatarFallback>
                         </Avatar>
-                        <div>
-                            <h1 className='font-medium text-xl'>{user?.fullname}</h1>
-                            <p>{user?.profile?.bio}</p>
+                        <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-foreground">
+                                {[user?.fullname || input.fullname, input.lastName].filter(Boolean).join(" ") || "Your name"}
+                            </p>
+                            <p className="truncate text-xs text-muted-foreground">{user?.email || input.email}</p>
+                            <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wide text-primary">{roleLabel}</p>
                         </div>
                     </div>
-                    <Button onClick={() => setOpen(true)} className="text-right" variant="outline"><Pen /></Button>
                 </div>
-                <div className='my-5'>
-                    <div className='flex items-center gap-3 my-2'>
-                        <Mail />
-                        <span>{user?.email}</span>
-                    </div>
-                    <div className='flex items-center gap-3 my-2'>
-                        <Contact />
-                        <span>{user?.phoneNumber}</span>
-                    </div>
-                </div>
-                <div className='my-5'>
-                    <h1>Skills</h1>
-                    <div className='flex flex-wrap items-center gap-1'>
+
+                {/* --------------------- viewing OR two-step editing --------------------- */}
+
+                {mode === 'viewing' ? (
+                    <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-8" aria-label="All profile details in view mode">
+                        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <p className="text-sm font-semibold text-primary">Profile</p>
+                                <h2 className="mt-1 text-xl font-bold text-foreground">All details</h2>
+                                <p className="mt-1 text-sm text-muted-foreground">View your saved information. Click Edit to make changes.</p>
+                            </div>
+                            <Button type="button" variant="outline" onClick={startEditing} className="w-full sm:w-auto">
+                                Edit
+                            </Button>
+                        </div>
+
+                        <div className="mb-5 flex items-center gap-4 rounded-xl border border-border bg-muted/30 p-4">
+                            {photoPreview ? (
+                                <Avatar className="h-16 w-16">
+                                    <AvatarImage src={photoPreview} alt="profile" />
+                                    <AvatarFallback>{getInitials(input.fullname)}</AvatarFallback>
+                                </Avatar>
+                            ) : (
+                                <span className="flex h-16 w-16 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground">
+                                    <Camera className="h-5 w-5" aria-hidden="true" />
+                                </span>
+                            )}
+                            <div>
+                                <p className="font-medium text-foreground">
+                                    {[input.fullname, input.lastName].filter(Boolean).join(" ") || "Your name"}
+                                </p>
+                                <p className="text-sm text-muted-foreground">{input.email}</p>
+                                <p className="text-xs text-muted-foreground">{roleLabel}</p>
+                            </div>
+                        </div>
+
+                        <dl className="grid gap-3 sm:grid-cols-2">
+                            {[...reviewFields, ...moreReviewFields].map((field) => (
+                                <div key={field.label} className="rounded-xl border border-border p-3">
+                                    <dt className="text-xs font-medium text-muted-foreground">{field.label}</dt>
+                                    <dd className="mt-1 break-words text-sm font-medium text-foreground">{displayReviewValue(field.value)}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </section>
+                ) : (
+                    <>
+                        <div className="mb-4 flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
+                            <div>
+                                <p className="text-xs font-semibold uppercase tracking-wide text-primary">Step {step} of 2</p>
+                                <p className="mt-0.5 text-sm font-medium text-foreground">{step === 1 ? "Personal Details" : "More Details"}</p>
+                            </div>
+                            <div className="flex items-center gap-2" aria-label="Form progress">
+                                <span className={`h-2 w-8 rounded-full ${step >= 1 ? "bg-primary" : "bg-muted"}`} />
+                                <span className={`h-2 w-8 rounded-full ${step >= 2 ? "bg-primary" : "bg-muted"}`} />
+                            </div>
+                        </div>
+
+                        {step === 1 ? (
+                    reviewState === 'review' ? (
+                        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-8" aria-label="Review personal details">
+                            <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                    <p className="text-sm font-semibold text-primary">Review</p>
+                                    <h2 className="mt-1 text-xl font-bold text-foreground">Check your details</h2>
+                                    <p className="mt-1 text-sm text-muted-foreground">View everything before continuing, or edit any field.</p>
+                                </div>
+                                <Button type="button" variant="outline" onClick={() => setReviewState('editing')} className="w-full sm:w-auto">
+                                    Edit
+                                </Button>
+                            </div>
+
+                            <div className="mb-5 flex items-center gap-4 rounded-xl border border-border bg-muted/30 p-4">
+                                {photoPreview ? (
+                                    <Avatar className="h-16 w-16">
+                                        <AvatarImage src={photoPreview} alt="profile preview" />
+                                        <AvatarFallback>{getInitials(input.fullname)}</AvatarFallback>
+                                    </Avatar>
+                                ) : (
+                                    <span className="flex h-16 w-16 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground">
+                                        <Camera className="h-5 w-5" aria-hidden="true" />
+                                    </span>
+                                )}
+                                <div>
+                                    <p className="font-medium text-foreground">
+                                        {[input.fullname, input.lastName].filter(Boolean).join(" ") || "Your name"}
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">{input.email}</p>
+                                </div>
+                            </div>
+
+                            <dl className="grid gap-3 sm:grid-cols-2">
+                                {reviewFields.map((field) => (
+                                    <div key={field.label} className="rounded-xl border border-border p-3">
+                                        <dt className="text-xs font-medium text-muted-foreground">{field.label}</dt>
+                                        <dd className="mt-1 break-words text-sm font-medium text-foreground">{displayReviewValue(field.value)}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </section>
+                    ) : (
+                <form id="personal-details-form" noValidate onSubmit={submitPersonalDetails} className="scroll-mt-24 space-y-6">
+                    <Section title="Personal Information" description="Your basic details and contact information.">
+                        {/* Profile picture (recommended) */}
+                        <div className="space-y-3 sm:col-span-2">
+                            <Label htmlFor="profilePhoto">Profile Picture <span className="text-xs font-normal text-muted-foreground">(Recommended)</span></Label>
+                            <div className="flex flex-col gap-4 rounded-xl border border-dashed border-border p-4 sm:flex-row sm:items-center">
+                                <Avatar className="h-20 w-20">
+                                    <AvatarImage src={photoPreview} alt="profile preview" />
+                                    <AvatarFallback className="bg-primary/10 text-primary">
+                                        <Camera className="h-6 w-6" aria-hidden="true" />
+                                    </AvatarFallback>
+                                </Avatar>
+                                <div className="flex-1 space-y-1.5">
+                                    <Input
+                                        id="profilePhoto"
+                                        name="profilePhoto"
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={profilePhotoChangeHandler}
+                                        className="cursor-pointer"
+                                    />
+                                    <p className="text-xs text-muted-foreground">A clear photo helps your profile stand out. PNG, JPG or WEBP recommended.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <TextField
+                            id="fullname"
+                            name="fullname"
+                            label="First Name"
+                            value={input.fullname}
+                            onChange={changeEventHandler}
+                            placeholder="John"
+                            required
+                            autoComplete="given-name"
+                        />
+                        <TextField
+                            id="lastName"
+                            name="lastName"
+                            label="Last Name"
+                            value={input.lastName}
+                            onChange={changeEventHandler}
+                            placeholder="Doe"
+                            hint="Optional"
+                            autoComplete="family-name"
+                        />
+                        <TextField
+                            id="email"
+                            name="email"
+                            type="email"
+                            label="Email"
+                            value={input.email}
+                            onChange={changeEventHandler}
+                            placeholder="patel@gmail.com"
+                            required
+                            autoComplete="email"
+                            hint="Filled from your signup email."
+                        />
+                        <TextField
+                            id="phoneNumber"
+                            name="phoneNumber"
+                            label="Contact Number"
+                            value={input.phoneNumber}
+                            onChange={changeEventHandler}
+                            placeholder="8080808080"
+                            required
+                            autoComplete="tel"
+                        />
+                        <TextField
+                            id="location"
+                            name="location"
+                            label="Current City"
+                            value={input.location}
+                            onChange={changeEventHandler}
+                            placeholder="Pune"
+                            required
+                            autoComplete="address-level2"
+                        />
+
+                        <ChoiceGroup
+                            name="gender"
+                            label="Gender"
+                            value={input.gender}
+                            options={GENDER_OPTIONS}
+                            onSelect={setFieldValue}
+                            required
+                        />
+                        <ChoiceGroup
+                            name="languages"
+                            label="Languages Known"
+                            value={input.languages}
+                            options={LANGUAGE_OPTIONS}
+                            onSelect={setFieldValue}
+                            multiple
+                            required
+                            className="sm:col-span-2"
+                        />
+                        <p className="-mt-2 text-xs text-muted-foreground sm:col-span-2">Select all that apply. Choose up to 10.</p>
+                    </Section>
+
+                    <Section title="Background" description="Choose the option that best describes you. Only relevant fields are shown.">
+                        <ChoiceGroup
+                            name="userType"
+                            label="Type"
+                            value={input.userType}
+                            options={TYPE_OPTIONS}
+                            onSelect={setFieldValue}
+                            required
+                            className="sm:col-span-2"
+                        />
+
+                        {/* ------------------------------ STUDENT ------------------------------ */}
+                        {type === 'Student' ? (
+                            <>
+                                <ChoiceGroup
+                                    name="studentClass"
+                                    label="Class"
+                                    value={input.studentClass}
+                                    options={STUDENT_CLASS_OPTIONS}
+                                    onSelect={setFieldValue}
+                                    required
+                                    className="sm:col-span-2"
+                                />
+                            </>
+                        ) : null}
+
+                        {/* ------------------------------ FRESHER ------------------------------ */}
+                        {type === 'Fresher' ? (
+                            <ChoiceGroup
+                                name="experience"
+                                label="Experience (years)"
+                                value={String(input.experience)}
+                                options={FRESHER_EXPERIENCE_OPTIONS}
+                                onSelect={setFieldValue}
+                                required
+                                className="sm:col-span-2"
+                            />
+                        ) : null}
+
+                        {/* ---------------------- WORKING PROFESSIONAL ---------------------- */}
+                        {type === 'Working Professional' ? (
+                            <TextField
+                                id="experience"
+                                name="experience"
+                                type="number"
+                                label="Experience (years)"
+                                value={input.experience}
+                                onChange={changeEventHandler}
+                                placeholder="e.g. 2"
+                                required
+                                className="sm:col-span-2"
+                            />
+                        ) : null}
+
+                        {/* ------------------- WORKING WOMEN RETURN FROM BREAK ------------------- */}
+                        {isWorkingWomenReturn ? (
+                            <TextField
+                                id="experience"
+                                name="experience"
+                                type="number"
+                                label="Experience (years)"
+                                value={input.experience}
+                                onChange={changeEventHandler}
+                                placeholder="e.g. 3"
+                                required
+                            />
+                        ) : null}
+
+                        {showProfessionalDetails ? (
+                            <>
+                                <TextField
+                                    id="currentCompany"
+                                    name="currentCompany"
+                                    label="Company Name"
+                                    value={input.currentCompany}
+                                    onChange={changeEventHandler}
+                                    placeholder="Company name"
+                                    required
+                                />
+                                <TextField
+                                    id="designation"
+                                    name="designation"
+                                    label="Role"
+                                    value={input.designation}
+                                    onChange={changeEventHandler}
+                                    placeholder="Software Engineer, Manager..."
+                                    required
+                                />
+                            </>
+                        ) : null}
+
+                        {showCollegeDetails ? (
+                            <>
+                                <div className="sm:col-span-2">
+                                    <p className="text-sm font-semibold text-foreground">College Details</p>
+                                    <p className="mt-1 text-xs text-muted-foreground">All college fields below are required.</p>
+                                </div>
+                                <TextField
+                                    id="collegeName"
+                                    name="collegeName"
+                                    label="College Name"
+                                    value={input.collegeName}
+                                    onChange={changeEventHandler}
+                                    placeholder="College name"
+                                    required
+                                />
+                                <TextField
+                                    id="stream"
+                                    name="stream"
+                                    label="Stream"
+                                    value={input.stream}
+                                    onChange={changeEventHandler}
+                                    placeholder="Computer Science, Commerce..."
+                                    required
+                                />
+                                <TextField
+                                    id="startYear"
+                                    name="startYear"
+                                    type="number"
+                                    label="College Start Year"
+                                    value={input.startYear}
+                                    onChange={changeEventHandler}
+                                    placeholder="2022"
+                                    required
+                                />
+                                <TextField
+                                    id="endYear"
+                                    name="endYear"
+                                    type="number"
+                                    label="College End Year"
+                                    value={input.endYear}
+                                    onChange={changeEventHandler}
+                                    placeholder="2026"
+                                    required
+                                />
+                            </>
+                        ) : null}
+
+                        {isWorkingWomenReturn ? (
+                            <>
+                                <TextAreaField
+                                    id="breakReason"
+                                    name="breakReason"
+                                    label="Break Reason"
+                                    value={input.breakReason}
+                                    onChange={changeEventHandler}
+                                    placeholder="Tell us briefly why you took a break"
+                                    required
+                                />
+                                <TextField
+                                    id="breakDuration"
+                                    name="breakDuration"
+                                    label="Break Duration"
+                                    value={input.breakDuration}
+                                    onChange={changeEventHandler}
+                                    placeholder="e.g. 2 years"
+                                    required
+                                />
+                            </>
+                        ) : null}
+                    </Section>
+
+                    {/* ------------------------------ actions ------------------------------ */}
+                    <div className="flex flex-col-reverse gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                        <p className="text-xs text-muted-foreground">
+                            Required fields are marked with <span className="text-destructive">*</span>. You can edit and save your details anytime.
+                        </p>
                         {
-                            user?.profile?.skills.length !== 0 ? user?.profile?.skills.map((item, index) => <Badge key={index}>{item}</Badge>) : <span>NA</span>
+                            loading
+                                ? <Button type="submit" className="w-full sm:w-auto" disabled> <Loader2 className='mr-2 h-4 w-4 animate-spin' /> Saving... </Button>
+                                : <Button type="submit" className="w-full sm:w-auto"> <Save className='mr-2 h-4 w-4' /> {reviewState === 'editing' ? "Submit" : "Confirm and Continue"} </Button>
                         }
                     </div>
-                </div>
-                <div className='grid w-full max-w-sm items-center gap-1.5'>
-                    <Label className="text-md font-bold">Resume</Label>
-                    {
-                        isResume ? <a target='blank' href={user?.profile?.resume} className='text-info w-full hover:underline cursor-pointer'>{user?.profile?.resumeOriginalName}</a> : <span>NA</span>
-                    }
-                </div>
-            </div>
-            <div className='max-w-4xl mx-4 sm:mx-auto bg-card rounded-2xl'>
-                <h1 className='font-bold text-lg my-5'>Applied Jobs</h1>
-                {/* Applied Job Table   */}
-                <AppliedJobTable />
-            </div>
-            <UpdateProfileDialog open={open} setOpen={setOpen}/>
+                </form>
+                    )
+                ) : (
+                <form id="more-details-form" noValidate onSubmit={submitMoreDetails} className="scroll-mt-24 space-y-6">
+                    <Section title="More Details" description="A few preferences help us find better opportunities for you.">
+                        <div className="space-y-3 sm:col-span-2">
+                            <Label htmlFor="areaOfInterestSearch">
+                                Area(s) of Interest <span className="text-destructive">*</span>
+                            </Label>
+                            <Input
+                                id="areaOfInterestSearch"
+                                name="areaOfInterestSearch"
+                                type="text"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                placeholder="Search areas of interest, skills, roles..."
+                                disabled={moreDetails.areasOfInterest.length >= MAX_AREAS_OF_INTEREST}
+                                autoComplete="off"
+                            />
+                            <div className="flex items-center justify-between gap-3">
+                                <p className="text-xs text-muted-foreground">Choose matching values from the database. Select up to 5.</p>
+                                <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                                    {moreDetails.areasOfInterest.length}/{MAX_AREAS_OF_INTEREST}
+                                </span>
+                            </div>
+
+                            {suggestionsLoading ? <p className="text-xs text-muted-foreground">Searching...</p> : null}
+                            {searchError ? <p className="text-xs text-destructive">{searchError}</p> : null}
+
+                            {visibleSuggestions.length > 0 ? (
+                                <div className="max-h-56 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-md">
+                                    {visibleSuggestions.map((suggestion) => (
+                                        <button
+                                            key={suggestion}
+                                            type="button"
+                                            onClick={() => selectInterest(suggestion)}
+                                            className="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                                        >
+                                            {suggestion}
+                                        </button>
+                                    ))}
+                                </div>
+                            ) : searchTerm.trim() && !suggestionsLoading && !searchError ? (
+                                <p className="rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+                                    No matching values found in the database.
+                                </p>
+                            ) : null}
+
+                            {/* Selected areas are shown below search; remove any with X. */}
+                            {moreDetails.areasOfInterest.length > 0 ? (
+                                <div className="flex flex-wrap gap-2" aria-label="Selected areas of interest">
+                                    {moreDetails.areasOfInterest.map((interest) => (
+                                        <span
+                                            key={interest.toLowerCase()}
+                                            className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary"
+                                        >
+                                            {interest}
+                                            <button
+                                                type="button"
+                                                onClick={() => removeInterest(interest)}
+                                                className="ml-0.5 rounded-full p-0.5 text-primary/70 transition-colors hover:bg-primary hover:text-primary-foreground"
+                                                aria-label={`Remove ${interest}`}
+                                                title={`Remove ${interest}`}
+                                            >
+                                                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                            </button>
+                                        </span>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="text-xs text-muted-foreground">No areas selected yet.</p>
+                            )}
+                        </div>
+  <div className="space-y-3 sm:col-span-2">
+                            <Label htmlFor="skillSearch">Skills</Label>
+                            <Input
+                                id="skillSearch"
+                                name="skillSearch"
+                                type="text"
+                                value={skillSearchTerm}
+                                onChange={(e) => setSkillSearchTerm(e.target.value)}
+                                placeholder="Search skills..."
+                                autoComplete="off"
+                            />
+                            <p className="text-xs text-muted-foreground">Search and choose multiple skills from the database.</p>
+
+                            {skillSuggestionsLoading ? <p className="text-xs text-muted-foreground">Searching...</p> : null}
+                            {skillSearchError ? <p className="text-xs text-destructive">{skillSearchError}</p> : null}
+
+                            {visibleSkillSuggestions.length > 0 ? (
+                                <div className="max-h-56 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-md">
+                                    {visibleSkillSuggestions.map((suggestion) => (
+                                        <button
+                                            key={suggestion}
+                                            type="button"
+                                            onClick={() => selectSkill(suggestion)}
+                                            className="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                                        >
+                                            {suggestion}
+                                        </button>
+                                    ))}
+                                </div>
+                            ) : skillSearchTerm.trim() && !skillSuggestionsLoading && !skillSearchError ? (
+                                <p className="rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+                                    No matching skills found in the database.
+                                </p>
+                            ) : null}
+
+                            {moreDetails.skills.length > 0 ? (
+                                <div className="flex flex-wrap gap-2" aria-label="Selected skills">
+                                    {moreDetails.skills.map((skill) => (
+                                        <span
+                                            key={skill.toLowerCase()}
+                                            className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary"
+                                        >
+                                            {skill}
+                                            <button
+                                                type="button"
+                                                onClick={() => removeSkill(skill)}
+                                                className="ml-0.5 rounded-full p-0.5 text-primary/70 transition-colors hover:bg-primary hover:text-primary-foreground"
+                                                aria-label={`Remove ${skill}`}
+                                                title={`Remove ${skill}`}
+                                            >
+                                                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                            </button>
+                                        </span>
+                                    ))}
+                                </div>
+                            ) : null}
+                        </div>
+                        <ChoiceGroup
+                            name="currentlyLookingFor"
+                            label="Currently Looking For"
+                            value={moreDetails.currentlyLookingFor}
+                            options={CURRENTLY_LOOKING_FOR_OPTIONS}
+                            onSelect={setMoreDetailsField}
+                            required
+                            className="sm:col-span-2"
+                        />
+                        <ChoiceGroup
+                            name="workMode"
+                            label="Work Mode"
+                            value={moreDetails.workMode}
+                            options={WORK_MODE_OPTIONS}
+                            onSelect={setMoreDetailsField}
+                            required
+                            className="sm:col-span-2"
+                        />
+                    </Section>
+
+                    <div className="flex flex-col-reverse gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                        <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { setStep(1);  }}>
+                            Back
+                        </Button>
+                        {
+                            loading
+                                ? <Button type="submit" className="w-full sm:w-auto" disabled> <Loader2 className='mr-2 h-4 w-4 animate-spin' /> Saving... </Button>
+                                : <Button type="submit" className="w-full sm:w-auto"> <Save className='mr-2 h-4 w-4' /> Submit </Button>
+                        }
+                    </div>
+                </form>
+                    )
+                }
+                    </>
+                )}
+
+                {/* ----------------------------- applied jobs ----------------------------- */}
+                <section className="mt-8 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6" aria-label="Applied jobs">
+                    <h2 className="font-bold text-lg">Applied Jobs</h2>
+                    <AppliedJobTable />
+                </section>
+            </main>
         </div>
     )
 }
