@@ -45,6 +45,16 @@ const FRESHER_EXPERIENCE_OPTIONS = ['0', '1', '2', '3'];
 
 const MAX_AREAS_OF_INTEREST = 5;
 
+const MAX_RESUMES = 3;
+const MAX_RESUME_SIZE = 5 * 1024 * 1024;   // 5 MB per resume
+const RESUME_EXTENSIONS = ['.pdf', '.doc', '.docx'];
+const RESUME_MIME_TYPES = [
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+];
+const RESUME_ACCEPT = '.pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
 const CURRENTLY_LOOKING_FOR_OPTIONS = ['Internship', 'Job'];
 
 const WORK_MODE_OPTIONS = ['In-Office', 'Work From Home', 'Hybrid'];
@@ -105,6 +115,57 @@ const STEP1_COMPARE_FIELDS = [
     'breakReason',
     'breakDuration',
 ];
+
+const getProfileResumes = (user) => {
+    const savedResumes = Array.isArray(user?.profile?.resumes) ? user.profile.resumes : [];
+    if (savedResumes.length > 0) return savedResumes;
+    if (user?.profile?.resume) {
+        return [{
+            url: user.profile.resume,
+            originalName: user.profile.resumeOriginalName || "Resume",
+        }];
+    }
+    return [];
+};
+
+const formatFileSize = (size) => {
+    if (!Number(size)) return "";
+    return `${(Number(size) / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+const postFormDataWithProgress = (url, formData, onProgress) => new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.withCredentials = true;
+
+    xhr.upload.onprogress = (event) => {
+        if (!event.lengthComputable) return;
+        const percent = Math.min(Math.round((event.loaded / event.total) * 100), 100);
+        onProgress(percent);
+    };
+    xhr.upload.onload = () => onProgress(100);
+
+    xhr.onload = () => {
+        let data = null;
+        try {
+            data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+        } catch {
+            data = xhr.responseText;
+        }
+
+        if (xhr.status >= 200 && xhr.status < 300) {
+            resolve({ data });
+        } else {
+            const message = (data && (data.message || data.error)) || `Request failed with status ${xhr.status}`;
+            reject(new Error(message));
+        }
+    };
+    xhr.onerror = () => reject(new Error("Network error while uploading resumes."));
+    xhr.ontimeout = () => reject(new Error("Resume upload timed out."));
+    xhr.onabort = () => reject(new Error("Resume upload was cancelled."));
+
+    xhr.send(formData);
+});
 
 const cloneStep1 = (value) => ({
     ...value,
@@ -324,6 +385,9 @@ const Profile = () => {
     const [originalStep1, setOriginalStep1] = useState(() => cloneStep1(buildInput(user)));
     const [moreDetails, setMoreDetails] = useState(() => buildMoreDetails(user));
     const [originalMoreDetails, setOriginalMoreDetails] = useState(() => cloneMoreDetails(buildMoreDetails(user)));
+    const [resumeFiles, setResumeFiles] = useState([]);   // Pending PDF / DOC / DOCX uploads (max 3 total, 5 MB each)
+    const [resumeUploading, setResumeUploading] = useState(false);
+    const [resumeUploadProgress, setResumeUploadProgress] = useState(0);   // Real-time percentage 0–100
     const [photoPreview, setPhotoPreview] = useState(user?.profile?.profilePhoto || "");
     const dispatch = useDispatch();
     const api = useApi();
@@ -485,6 +549,9 @@ const Profile = () => {
         else setPhotoPreview(user?.profile?.profilePhoto || "");
     }
 
+    const profileResumes = getProfileResumes(user);
+    const totalResumes = profileResumes.length + resumeFiles.length;
+
     const type = input.userType;
     const showProfessionalDetails = PROFESSIONAL_TYPES.includes(type);
     const showCollegeDetails = type === 'Student'
@@ -618,7 +685,7 @@ const Profile = () => {
         }
     }
 
-    const hasMoreDetailsChanges = () => {
+    const hasCoreMoreDetailsChanges = () => {
         return (
             JSON.stringify(originalMoreDetails.areasOfInterest || []) !== JSON.stringify(moreDetails.areasOfInterest || [])
             || JSON.stringify(originalMoreDetails.skills || []) !== JSON.stringify(moreDetails.skills || [])
@@ -627,15 +694,110 @@ const Profile = () => {
         );
     };
 
+    const hasMoreDetailsChanges = () => hasCoreMoreDetailsChanges() || resumeFiles.length > 0;
+
     const closeEditing = () => {
         setMode('viewing');
         setStep(1);
         setReviewState('form');
-        
+        setResumeFiles([]);
+        setResumeUploading(false);
+        setResumeUploadProgress(0);
     };
+
+    const resumeChangeHandler = async (e) => {
+        const selectedFiles = Array.from(e.target.files || []);
+        const inputElement = e.target;
+        if (selectedFiles.length === 0) return;
+
+        if (resumeUploading || loading) {
+            inputElement.value = "";
+            return;
+        }
+
+        const validFiles = [];
+        let invalidFileMessage = "";
+
+        for (const file of selectedFiles) {
+            const extension = file.name.includes(".")
+                ? `.${file.name.split(".").pop().toLowerCase()}`
+                : "";
+            const mimeType = (file.type || "").toLowerCase();
+
+            if (!RESUME_EXTENSIONS.includes(extension)) {
+                invalidFileMessage = "Only PDF, DOC, and DOCX resume files are allowed.";
+                continue;
+            }
+            if (mimeType && !RESUME_MIME_TYPES.includes(mimeType)) {
+                invalidFileMessage = "Unsupported resume file type.";
+                continue;
+            }
+            if (file.size > MAX_RESUME_SIZE) {
+                invalidFileMessage = `Each resume must be 5 MB or smaller. “${file.name}” is too large.`;
+                continue;
+            }
+            validFiles.push(file);
+        }
+
+        if (invalidFileMessage) toast.error(invalidFileMessage);
+
+        if (validFiles.length === 0) {
+            inputElement.value = "";
+            return;
+        }
+
+        const remainingSlots = Math.max(MAX_RESUMES - profileResumes.length - resumeFiles.length, 0);
+        if (remainingSlots === 0) {
+            toast.error("You can have up to 3 resumes.");
+            inputElement.value = "";
+            return;
+        }
+
+        let filesToUpload = validFiles;
+        if (validFiles.length > remainingSlots) {
+            toast.error(`Only ${remainingSlots} resume slot${remainingSlots === 1 ? "" : "s"} remaining.`);
+            filesToUpload = validFiles.slice(0, remainingSlots);
+        }
+
+        setResumeFiles(filesToUpload);   // in-flight selections shown with progress
+        inputElement.value = "";         // allow choosing again after removal/retry
+
+        try {
+            setResumeUploading(true);
+            setResumeUploadProgress(0);
+
+            const resumeFormData = new FormData();
+            filesToUpload.forEach((file) => resumeFormData.append("resumes", file));
+
+            const resumeRes = await postFormDataWithProgress(
+                `${USER_API_END_POINT}/profile/resumes`,
+                resumeFormData,
+                (percent) => setResumeUploadProgress(percent),
+            );
+            if (!resumeRes.data.success) throw new Error(resumeRes.data.message || "Failed to upload resumes");
+
+            dispatch(setUser(resumeRes.data.user));
+            setResumeUploadProgress(100);
+            toast.success(resumeRes.data.message || "Resume upload complete.");
+        } catch (error) {
+            setResumeUploadProgress(0);
+            toast.error(error.message || "Failed to upload resumes.");
+        } finally {
+            setResumeUploading(false);
+            setResumeFiles([]);
+        }
+    }
+
+    const removeResume = (resumeIndex) => {
+        if (resumeUploading) return;
+        setResumeFiles((prev) => prev.filter((_, index) => index !== resumeIndex));
+    }
 
     const submitMoreDetails = async (e) => {
         e.preventDefault();
+
+        // Never allow duplicate submission while profile data or resumes are uploading.
+        if (loading || resumeUploading) return;
 
         if (moreDetails.areasOfInterest.length === 0) {
             fail("Please select at least one area of interest.");
@@ -653,6 +815,14 @@ const Profile = () => {
             fail("Please select a work mode.");
             return;
         }
+        if (totalResumes < 1) {
+            fail("Upload at least one resume (PDF, DOC, or DOCX).");
+            return;
+        }
+        if (totalResumes > MAX_RESUMES) {
+            fail("You can have up to 3 resumes.");
+            return;
+        }
 
         // One Step 2 action: changed entries call API; unchanged entries just close + view.
         if (!hasMoreDetailsChanges()) {
@@ -660,28 +830,34 @@ const Profile = () => {
             return;
         }
 
-        const formData = new FormData();
-        formData.append("areasOfInterest", moreDetails.areasOfInterest.join(","));
-        formData.append("skills", moreDetails.skills.join(","));
-        formData.append("currentlyLookingFor", moreDetails.currentlyLookingFor);
-        formData.append("workMode", moreDetails.workMode);
+        const coreDetailsChanged = hasCoreMoreDetailsChanges();
+        let successMessage = "Step 2 details saved.";
 
         try {
             setLoading(true);
-            const res = await api.post(`${USER_API_END_POINT}/profile/update`, formData);
-            if (res.data.success) {
+
+            if (coreDetailsChanged) {
+                const formData = new FormData();
+                formData.append("areasOfInterest", moreDetails.areasOfInterest.join(","));
+                formData.append("skills", moreDetails.skills.join(","));
+                formData.append("currentlyLookingFor", moreDetails.currentlyLookingFor);
+                formData.append("workMode", moreDetails.workMode);
+
+                const res = await api.post(`${USER_API_END_POINT}/profile/update`, formData);
+                if (!res.data.success) throw new Error(res.data.message || "Failed to save details");
                 dispatch(setUser(res.data.user));
-                setOriginalMoreDetails(cloneMoreDetails(moreDetails));
-                
-                setReviewState('form');
-                setStep(1);
-                setMode('viewing');   // Final view shows every saved detail read-only.
-                toast.success(res.data.message);
+                successMessage = res.data.message || successMessage;
             }
+
+            setOriginalMoreDetails(cloneMoreDetails(moreDetails));
+            closeEditing();   // Final view shows every saved detail read-only.
+            toast.success(successMessage);
         } catch (error) {
+            setResumeUploadProgress(0);   // allow retry after a failed upload
             toast.error(error.message || "Failed to save details");
         } finally{
             setLoading(false);
+            setResumeUploading(false);
         }
     }
 
@@ -694,10 +870,10 @@ const Profile = () => {
         const freshMoreDetails = cloneMoreDetails(buildMoreDetails(user));
         setMoreDetails(freshMoreDetails);
         setOriginalMoreDetails(cloneMoreDetails(freshMoreDetails));   // Compare against saved Step 2 values.
+        setResumeFiles([]);
         setMode('editing');
         setStep(1);             // Editing always starts at Personal Details...
         setReviewState('form');
-        
     };
 
     const displayReviewValue = (value) => {
@@ -748,6 +924,10 @@ const Profile = () => {
         { label: "Area(s) of Interest", value: moreDetails.areasOfInterest },
         { label: "Currently Looking For", value: moreDetails.currentlyLookingFor },
         { label: "Work Mode", value: moreDetails.workMode },
+        {
+            label: "Resumes",
+            value: profileResumes.map((resume) => resume.originalName || resume.name || "Resume"),
+        },
     ];
 
     return (
@@ -1176,7 +1356,7 @@ const Profile = () => {
                         {
                             loading
                                 ? <Button type="submit" className="w-full rounded-xl shadow-md shadow-primary/20 sm:w-auto" disabled> <Loader2 className='mr-2 h-4 w-4 animate-spin' /> Saving... </Button>
-                                : <Button type="submit" className="w-full rounded-xl shadow-md shadow-primary/20 sm:w-auto"> <Save className='mr-2 h-4 w-4' /> {reviewState === 'editing' ? "Submit" : "Confirm and Continue"} </Button>
+                                : <Button type="submit" className="w-full rounded-xl shadow-md shadow-primary/20 sm:w-auto" disabled={loading || resumeUploading}> <Save className='mr-2 h-4 w-4' /> {reviewState === 'editing' ? "Submit" : "Confirm and Continue"} </Button>
                         }
                     </div>
                 </form>
@@ -1311,6 +1491,105 @@ const Profile = () => {
                                 </div>
                             ) : null}
                         </div>
+                        {/* ------------------------------ resumes ------------------------------ */}
+                        <div className="space-y-3 rounded-2xl border border-dashed border-primary/30 bg-primary/[0.03] p-4 sm:col-span-2">
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                <Label htmlFor="resumeUpload">
+                                    Resume(s) <span className="text-destructive">*</span>
+                                    <span className="ml-1 text-xs font-normal text-muted-foreground">PDF, DOC, DOCX</span>
+                                </Label>
+                                <span className="rounded-full bg-background px-3 py-1 text-xs font-semibold text-primary shadow-sm">
+                                    {totalResumes}/{MAX_RESUMES} uploaded
+                                </span>
+                            </div>
+
+                            <Input
+                                id="resumeUpload"
+                                name="resumeUpload"
+                                type="file"
+                                multiple
+                                accept={RESUME_ACCEPT}
+                                onChange={resumeChangeHandler}
+                                disabled={resumeUploading || loading || totalResumes >= MAX_RESUMES}
+                                required={totalResumes === 0}
+                                className="cursor-pointer rounded-xl bg-background/80 shadow-sm disabled:cursor-not-allowed"
+                            />
+                            {(resumeUploading || resumeUploadProgress === 100) ? (
+                                <div className="space-y-2 rounded-xl border border-primary/20 bg-background/80 p-3" role="status" aria-live="polite">
+                                    <div className="flex items-center justify-between gap-3 text-xs font-semibold">
+                                        <span className="flex items-center gap-2 text-foreground">
+                                            {resumeUploading ? (
+                                                <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" />
+                                            ) : (
+                                                <Save className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                                            )}
+                                            {resumeUploading
+                                                ? (resumeUploadProgress >= 100 ? "Upload received; saving..." : "Uploading resumes...")
+                                                : "Upload complete; ready to submit."}
+                                        </span>
+                                        <span className="tabular-nums text-primary">{resumeUploadProgress}%</span>
+                                    </div>
+                                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                                        <div
+                                            className="h-full rounded-full bg-gradient-to-r from-primary to-secondary transition-[width] duration-150"
+                                            style={{ width: `${resumeUploadProgress}%` }}
+                                        />
+                                    </div>
+                                </div>
+                            ) : null}
+                            <p className="text-xs leading-relaxed text-muted-foreground">
+                                Upload <strong>1 to {MAX_RESUMES} resumes</strong>. Choose PDF, DOC, or DOCX. Maximum <strong>5 MB per file</strong>.
+                                {totalResumes >= MAX_RESUMES ? " You have reached the resume limit." : ` ${MAX_RESUMES - totalResumes} slot${MAX_RESUMES - totalResumes === 1 ? "" : "s"} remaining.`}
+                            </p>
+
+                            {profileResumes.length > 0 || resumeFiles.length > 0 ? (
+                                <div className="space-y-2">
+                                    {profileResumes.map((resume, index) => {
+                                        const name = resume.originalName || resume.name || `Resume ${index + 1}`;
+                                        return (
+                                            <div key={resume.url || name} className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/80 px-3 py-2.5 shadow-sm">
+                                                <div className="min-w-0">
+                                                    {resume.url ? (
+                                                        <a href={resume.url} target="_blank" rel="noreferrer" className="block truncate text-sm font-medium text-foreground hover:text-primary hover:underline">
+                                                            {name}
+                                                        </a>
+                                                    ) : <span className="block truncate text-sm font-medium">{name}</span>}
+                                                    <p className="text-[11px] text-muted-foreground">
+                                                        Saved{formatFileSize(resume.size) ? ` · ${formatFileSize(resume.size)}` : ""}
+                                                    </p>
+                                                </div>
+                                                <span className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">Saved</span>
+                                            </div>
+                                        );
+                                    })}
+
+                                    {resumeFiles.map((file, index) => (
+                                        <div key={`${file.name}-${file.size}-${index}`} className="flex items-center justify-between gap-3 rounded-xl border border-primary/20 bg-background/90 px-3 py-2.5 shadow-sm">
+                                            <div className="min-w-0">
+                                                <p className="truncate text-sm font-medium text-foreground">{file.name}</p>
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    {formatFileSize(file.size)} · {resumeUploading ? `${resumeUploadProgress}% uploading` : "Ready to upload"}
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => removeResume(index)}
+                                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive"
+                                                aria-label={`Remove ${file.name}`}
+                                                title={`Remove ${file.name}`}
+                                            >
+                                                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="rounded-xl border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground">
+                                    No resume uploaded. Select at least one resume to continue.
+                                </p>
+                            )}
+                        </div>
+
                         <ChoiceGroup
                             name="currentlyLookingFor"
                             label="Currently Looking For"
@@ -1332,13 +1611,15 @@ const Profile = () => {
                     </Section>
 
                     <div className="flex flex-col-reverse gap-3 rounded-3xl border border-primary/20 bg-gradient-to-r from-primary/5 to-accent/5 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-                        <Button type="button" variant="outline" className="w-full rounded-xl sm:w-auto" onClick={() => { setStep(1); }}>
+                        <Button type="button" variant="outline" className="w-full rounded-xl sm:w-auto" onClick={() => { setStep(1); }} disabled={loading || resumeUploading}>
                             Back
                         </Button>
                         {
-                            loading
-                                ? <Button type="submit" className="w-full rounded-xl shadow-md shadow-primary/20 sm:w-auto" disabled> <Loader2 className='mr-2 h-4 w-4 animate-spin' /> Saving... </Button>
-                                : <Button type="submit" className="w-full rounded-xl shadow-md shadow-primary/20 sm:w-auto"> <Save className='mr-2 h-4 w-4' /> Submit </Button>
+                            resumeUploading
+                                ? <Button type="submit" className="w-full rounded-xl shadow-md shadow-primary/20 sm:w-auto" disabled> <Loader2 className='mr-2 h-4 w-4 animate-spin' /> Uploading {resumeUploadProgress}% </Button>
+                                : loading
+                                    ? <Button type="submit" className="w-full rounded-xl shadow-md shadow-primary/20 sm:w-auto" disabled> <Loader2 className='mr-2 h-4 w-4 animate-spin' /> Saving... </Button>
+                                    : <Button type="submit" className="w-full rounded-xl shadow-md shadow-primary/20 sm:w-auto" disabled={loading || resumeUploading}> <Save className='mr-2 h-4 w-4' /> Submit </Button>
                         }
                     </div>
                 </form>

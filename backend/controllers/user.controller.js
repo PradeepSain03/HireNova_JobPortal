@@ -194,6 +194,32 @@ const getUploadedFile = (req, fieldName) => {
     return undefined;
 };
 
+const MAX_RESUMES = 3;
+const MAX_RESUME_SIZE = 5 * 1024 * 1024;
+
+const getProfileResumes = (user) => {
+    const savedResumes = Array.isArray(user?.profile?.resumes) ? user.profile.resumes : [];
+
+    if (savedResumes.length > 0) return savedResumes;
+    if (user?.profile?.resume) {
+        return [{
+            url: user.profile.resume,
+            originalName: user.profile.resumeOriginalName || "Resume",
+        }];
+    }
+    return [];
+};
+
+const toPublicUser = (user) => ({
+    _id: user._id,
+    fullname: user.fullname,
+    lastName: user.lastName || "",
+    email: user.email,
+    phoneNumber: user.phoneNumber,
+    role: user.role,
+    profile: user.profile,
+});
+
 export const updateProfile = async (req, res) => {
     try {
         const userId = req.id; // middleware authentication
@@ -320,6 +346,76 @@ export const updateProfile = async (req, res) => {
         return res.status(500).json({
             message: error.message || "Unable to update profile.",
             success: false
+        });
+    }
+}
+
+export const uploadProfileResumes = async (req, res) => {
+    try {
+        const files = Array.isArray(req.files) ? req.files : [];
+
+        if (files.length === 0) {
+            return res.status(400).json({ message: "Upload at least one resume.", success: false });
+        }
+        if (files.some((file) => file.size > MAX_RESUME_SIZE)) {
+            return res.status(400).json({ message: "Each resume must be 5 MB or smaller.", success: false });
+        }
+
+        const userId = req.id;
+        let user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({ message: "User not found.", success: false });
+        }
+        if (!user.profile) user.profile = {};
+
+        const currentResumes = getProfileResumes(user);
+        if (currentResumes.length + files.length > MAX_RESUMES) {
+            return res.status(400).json({
+                message: `You can have up to ${MAX_RESUMES} resumes. You already have ${currentResumes.length}.`,
+                success: false,
+            });
+        }
+
+        // Cloudinary stores the raw documents in a dedicated resumes folder.
+        const uploadedResumes = await Promise.all(files.map(async (file) => {
+            const fileUri = getDataUri(file);
+            const cloudResponse = await cloudinary.uploader.upload(fileUri.content, {
+                folder: "jobportal/resumes",
+                resource_type: "raw",
+                use_filename: true,
+                unique_filename: true,
+            });
+
+            return {
+                url: cloudResponse.secure_url,
+                originalName: file.originalname || "Resume",
+                size: file.size || 0,
+                mimeType: file.mimetype || "",
+            };
+        }));
+
+        const mergedResumes = [...currentResumes, ...uploadedResumes].slice(0, MAX_RESUMES);
+        user.profile.resumes = mergedResumes;
+
+        // Keep legacy resume fields pointing at the first resume.
+        if (mergedResumes.length > 0) {
+            user.profile.resume = mergedResumes[0].url || user.profile.resume || "";
+            user.profile.resumeOriginalName = mergedResumes[0].originalName || user.profile.resumeOriginalName || "Resume";
+        }
+
+        await user.save();
+
+        return res.status(201).json({
+            message: `${uploadedResumes.length} resume${uploadedResumes.length === 1 ? "" : "s"} uploaded successfully.`,
+            success: true,
+            user: toPublicUser(user),
+            resumes: mergedResumes,
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            message: error.message || "Unable to upload resumes.",
+            success: false,
         });
     }
 }
