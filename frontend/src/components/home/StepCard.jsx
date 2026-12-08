@@ -26,14 +26,14 @@ const StepCard = ({
 
   return (
     <article
-      className={`mx-auto w-[95%] rounded-xl border border-border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:border-primary hover:shadow-md ${className}`}
+      className={` a mx-auto w-[95%] rounded-xl border border-border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:border-primary hover:shadow-md ${className}`}
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
           {renderIcon()}
         </div>
         {step ? (
-          <span className="text-sm font-semibold text-muted-foreground">{step}</span>
+          <span className="text-sm font-semibold text-muted-foreground a">{step}</span>
         ) : null}
       </div>
 
