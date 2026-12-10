@@ -1,12 +1,21 @@
+import { useState } from 'react'
 import PropTypes from 'prop-types'
 import { Button } from '../ui/button'
-import { Bookmark, MapPin, Building2 } from 'lucide-react'
+import { Bookmark, BookmarkCheck, Building2, Loader2, MapPin } from 'lucide-react'
 import { Avatar, AvatarImage, AvatarFallback } from '../ui/avatar'
 import { Badge } from '../ui/badge'
 import { useNavigate } from 'react-router-dom'
+import { useSelector } from 'react-redux'
+import { toast } from 'sonner'
+import useApi from '@/hooks/useApi'
+import { SAVED_JOBS_API_END_POINT } from '@/utils/constant'
 
 const Job = ({ job }) => {
     const navigate = useNavigate();
+    const api = useApi();
+    const { user } = useSelector(store => store.auth);
+    const [isSaved, setIsSaved] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
 
     const daysAgoFunction = (mongodbTime) => {
         if (!mongodbTime) return null;
@@ -19,6 +28,25 @@ const Job = ({ job }) => {
 
     const daysAgo = daysAgoFunction(job?.createdAt);
     const postedLabel = daysAgo === null ? null : daysAgo === 0 ? "Today" : `${daysAgo} days ago`;
+
+    const saveForLaterHandler = async () => {
+        if (!user || !job?._id || isSaving) return;
+
+        try {
+            setIsSaving(true);
+            const res = await api.post(`${SAVED_JOBS_API_END_POINT}/${job._id}`);
+            if (!res.data.success) throw new Error(res.data.message || "Failed to save job.");
+
+            setIsSaved(true);
+            toast.success(res.data.message || "Job saved for later.");
+        } catch (error) {
+            setIsSaved(false);
+            toast.error(error.message || "Failed to save job.");
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
     const location =  job?.location;
     const numericSalary = Number(job?.salary);
     const salaryInLakh = Number.isFinite(numericSalary)
@@ -30,7 +58,6 @@ const Job = ({ job }) => {
             {/* header: posted date + bookmark */}
             <div className='flex items-center justify-between'>
                 <p className='text-sm text-muted-foreground'>{postedLabel || 'Recently posted'}</p>
-                <Button variant="outline" className="rounded-full border-border text-muted-foreground transition-colors hover:border-primary hover:text-primary" size="icon"><Bookmark /></Button>
             </div>
 
             {/* company */}
@@ -66,7 +93,24 @@ const Job = ({ job }) => {
             {/* footer actions */}
             <div className='flex items-center gap-4 mt-4 border-t border-border pt-4'>
                 <Button onClick={() => navigate(`/description/${job?._id}`)} variant="outline" className="flex-1 rounded-full border-border text-foreground transition-colors hover:border-primary hover:bg-primary hover:text-white">Details</Button>
-                <Button className="flex-1 rounded-full bg-primary transition-colors hover:bg-primary/90">Save For Later</Button>
+                {user ? (
+                    <Button
+                        type="button"
+                        onClick={saveForLaterHandler}
+                        disabled={isSaving || !job?._id || isSaved}
+                        className="flex-1 rounded-full bg-primary transition-colors hover:bg-primary/90"
+                        aria-label={isSaved ? `${job?.title || 'Job'} saved for later` : `Save ${job?.title || 'job'} for later`}
+                    >
+                        {isSaving ? (
+                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        ) : isSaved ? (
+                            <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                            <Bookmark className="h-4 w-4" aria-hidden="true" />
+                        )}
+                        {isSaved ? 'Saved' : 'Save For Later'}
+                    </Button>
+                ) : null}
             </div>
         </div>
     )

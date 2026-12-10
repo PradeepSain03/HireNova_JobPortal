@@ -4,6 +4,8 @@ import Signup from './components/auth/Signup'
 import Home from './components/pages/Home'
 import Jobs from './components/pages/Jobs'
 import Browse from './components/pages/Browse'
+import SavedJobs from './components/pages/SavedJobs'
+import MyApplications from './components/pages/MyApplications'
 import Profile from './components/user/Profile'
 import JobDescription from './components/shared/JobDescription'
 import Companies from './components/admin/Companies'
@@ -53,6 +55,14 @@ const appRouter = createBrowserRouter([
       {
         path: "/browse",
         element: <Browse />
+      },
+      {
+        path: "/saved-jobs",
+        element: <SavedJobs />
+      },
+      {
+        path: "/my-applications",
+        element: <MyApplications />
       },
       {
         path: "/profile",

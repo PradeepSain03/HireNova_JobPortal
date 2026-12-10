@@ -1,14 +1,17 @@
 import { setAllAppliedJobs } from "@/redux/jobSlice";
 import { APPLICATION_API_END_POINT } from "@/utils/constant";
 import { useEffect } from "react";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import useApi from "@/hooks/useApi";
 
 const useGetAppliedJobs = () => {
     const dispatch = useDispatch();
     const api = useApi();
+    const { user } = useSelector(store => store.auth);
 
     useEffect(()=>{
+        if (!user) return;
+
         const fetchAppliedJobs = async () => {
             try {
                 const res = await api.get(`${APPLICATION_API_END_POINT}/get`);
@@ -20,6 +23,6 @@ const useGetAppliedJobs = () => {
             }
         }
         fetchAppliedJobs();
-    },[api])
+    },[api,user,dispatch])
 };
 export default useGetAppliedJobs;

@@ -3,6 +3,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 import { buttonVariants } from '../ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar'
 import {
+    BookmarkCheck,
     Briefcase,
     ChevronDown,
     LayoutDashboard,
@@ -64,7 +65,11 @@ const Navbar = () => {
 
     const isRecruiter = user?.role === 'recruiter';
     const isStudent = user?.role === 'student';
-    const navLinks = isRecruiter ? recruiterLinks : studentLinks;
+    const baseLinks = isRecruiter ? recruiterLinks : studentLinks;
+    // Saved jobs are account-only; hide the link whenever no user is logged in.
+    const navLinks = user
+        ? [...baseLinks, { to: '/saved-jobs', label: 'Saved Jobs' }]
+        : baseLinks;
     const displayName = user?.fullname || 'Account';
     const roleLabel = isRecruiter ? 'Recruiter' : 'Job seeker';
     const profilePhoto = user?.profile?.profilePhoto;
@@ -91,6 +96,12 @@ const Navbar = () => {
 
     const closeMobile = () => setMobileOpen(false);
     const closeUserMenu = () => setUserMenuOpen(false);
+
+    const openApplications = () => {
+        setUserMenuOpen(false);
+        setMobileOpen(false);
+        navigate('/my-applications');
+    };
 
     const isActive = (to, exact = false) => {
         if (exact) return location.pathname === to;
@@ -142,7 +153,12 @@ const Navbar = () => {
                                 : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                         )}
                     >
-                        {link.label}
+                        {link.to === '/saved-jobs' ? (
+                            <span className="inline-flex items-center gap-1.5">
+                                <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
+                                {link.label}
+                            </span>
+                        ) : link.label}
                     </Link>
                 </li>
             );
@@ -235,6 +251,15 @@ const Navbar = () => {
                             Dashboard
                         </Link>
                     )}
+                    <button
+                        type="button"
+                        onClick={openApplications}
+                        className={menuItemClass}
+                        aria-label="My Applications"
+                    >
+                        <Briefcase className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        My Applications
+                    </button>
                     <button
                         type="button"
                         onClick={logoutHandler}
@@ -340,6 +365,15 @@ const Navbar = () => {
                                         Dashboard
                                     </Link>
                                 )}
+                                <button
+                                    type="button"
+                                    onClick={openApplications}
+                                    className={menuItemClass}
+                                    aria-label="My Applications"
+                                >
+                                    <Briefcase className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                    My Applications
+                                </button>
                                 <button
                                     type="button"
                                     onClick={logoutHandler}

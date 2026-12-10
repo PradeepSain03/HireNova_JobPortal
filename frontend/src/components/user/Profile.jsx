@@ -6,13 +6,11 @@ import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
 import { Camera, ExternalLink, Loader2, Save, Sparkles, Trash2, X } from 'lucide-react'
-import AppliedJobTable from './AppliedJobTable'
 import { useDispatch, useSelector } from 'react-redux'
 import useApi from '@/hooks/useApi'
 import { USER_API_END_POINT } from '@/utils/constant'
 import { setUser } from '@/redux/authSlice'
 import { toast } from 'sonner'
-import useGetAppliedJobs from '@/hooks/useGetAppliedJobs'
 import { useLocation } from 'react-router-dom'
 
 /* ------------------------------- constants ------------------------------- */
@@ -374,7 +372,6 @@ ChoiceGroup.propTypes = {
 /* --------------------------------- page ---------------------------------- */
 
 const Profile = () => {
-    useGetAppliedJobs();
     const location = useLocation();
     const [mode, setMode] = useState(location.state?.startEditing ? 'editing' : 'viewing'); // viewing | editing
     const [loading, setLoading] = useState(false);
@@ -1724,14 +1721,6 @@ const Profile = () => {
                     </>
                 )}
 
-                {/* ----------------------------- applied jobs ----------------------------- */}
-                <section className="mt-8 rounded-3xl border border-border/70 bg-card/95 p-5 shadow-sm backdrop-blur-xl sm:p-7" aria-label="Applied jobs">
-                    <div className="mb-4 flex items-center justify-between gap-3">
-                        <h2 className="font-bold tracking-tight text-lg">Applied Jobs</h2>
-                        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">Activity</span>
-                    </div>
-                    <AppliedJobTable />
-                </section>
             </main>
         </div>
     )
