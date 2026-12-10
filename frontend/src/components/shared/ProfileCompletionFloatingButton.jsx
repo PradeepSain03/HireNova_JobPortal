@@ -1,17 +1,22 @@
 import { CheckCircle2, UserRound } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { getProfileCompletion } from '@/utils/profileCompletion';
 
 const ProfileCompletionFloatingButton = () => {
     const { user } = useSelector((store) => store.auth);
     const navigate = useNavigate();
+    const location = useLocation();
 
     if (!user) return null;
 
     const completion = getProfileCompletion(user);
     const percentage = Math.max(0, Math.min(100, completion.percentage || 0));
-    const isComplete = completion.isComplete;
+    const isComplete = completion.isComplete || percentage === 100;
+    const isProfilePage = location.pathname === '/profile' || location.pathname.startsWith('/profile/');
+
+    // Keep floating prompting away from completed profiles and the profile page itself.
+    if (isComplete || isProfilePage) return null;
 
     const missingSummary = completion.missingFields.length > 0
         ? `Missing: ${completion.missingFields.slice(0, 3).join(', ')}${completion.missingFields.length > 3 ? '…' : ''}`

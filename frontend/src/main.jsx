@@ -8,8 +8,30 @@ import store from './redux/store.js'
 import { persistStore } from 'redux-persist'
 import { PersistGate } from 'redux-persist/integration/react'
 import { ThemeProvider } from 'next-themes'
+import { addResponseInterceptor } from './lib/api'
+import { setUser } from './redux/authSlice'
+import { USER_API_END_POINT } from './utils/constant'
 
 const persistor = persistStore(store);
+
+let sessionCleanupPromise = null;
+
+const clearExpiredSession = async (error) => {
+  if (error?.status !== 401) return;
+
+  // Clear persisted + in-memory account state immediately; concurrent 401s share cleanup.
+  store.dispatch(setUser(null));
+
+  if (!sessionCleanupPromise) {
+    sessionCleanupPromise = fetch(`${USER_API_END_POINT}/logout`, { credentials: 'include' })
+      .catch(() => { })   // Local logout still succeeds if server cleanup cannot be reached.
+      .finally(() => { sessionCleanupPromise = null; });
+  }
+
+  await sessionCleanupPromise;
+};
+
+addResponseInterceptor(undefined, clearExpiredSession);
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
