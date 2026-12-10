@@ -10,6 +10,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
 import PropTypes from "prop-types";
 import { cn } from "@/lib/utils";
+import { getProfileCompletion } from "@/utils/profileCompletion";
 import {
   ArrowLeft,
   Banknote,
@@ -136,8 +137,23 @@ const JobDescription = () => {
     else navigate("/jobs");
   };
 
+  const profileCompletion = getProfileCompletion(user || {});
+  const isProfileComplete = profileCompletion.isComplete;
+
   const applyJobHandler = async () => {
     if (isApplied || isApplying) return;
+
+    if (!user) {
+      toast.error("Please log in to apply for jobs.");
+      navigate("/login");
+      return;
+    }
+
+    if (!isProfileComplete) {
+      toast.error("Please complete your profile before applying for jobs.");
+      navigate("/profile");
+      return;
+    }
 
     try {
       setIsApplying(true);
@@ -326,7 +342,12 @@ const JobDescription = () => {
             <Button
               type="button"
               onClick={isApplied ? undefined : applyJobHandler}
-              disabled={isApplied || isApplying}
+              disabled={isApplied || isApplying || Boolean(user && !isProfileComplete)}
+              title={
+                user && !isProfileComplete
+                  ? `Complete your profile (${profileCompletion.percentage}%) before applying.`
+                  : undefined
+              }
               className={cn(
                 "h-11 shrink-0 rounded-xl px-6 font-semibold",
                 isApplied

@@ -1,5 +1,7 @@
 import { Application } from "../models/application.model.js";
 import { Job } from "../models/job.model.js";
+import { User } from "../models/user.model.js";
+import { getProfileCompletion } from "../utils/profileCompletion.js";
 
 export const applyJob = async (req, res) => {
     try {
@@ -11,6 +13,26 @@ export const applyJob = async (req, res) => {
                 success: false
             })
         };
+
+        // A job application is allowed only after all profile requirements are complete.
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({
+                message: "User not found",
+                success: false
+            });
+        }
+
+        const profileCompletion = getProfileCompletion(user);
+        if (!profileCompletion.isComplete) {
+            return res.status(400).json({
+                message: "Please complete your profile before applying for jobs.",
+                success: false,
+                profileCompletion,
+                missingFields: profileCompletion.missingFields,
+            });
+        }
+
         // check if the user has already applied for the job
         const existingApplication = await Application.findOne({ job: jobId, applicant: userId });
 
