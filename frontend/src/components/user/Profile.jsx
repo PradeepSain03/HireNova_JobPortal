@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
-import { Camera, Loader2, Save, Sparkles, Trash2, X } from 'lucide-react'
+import { Camera, ExternalLink, Loader2, Save, Sparkles, Trash2, X } from 'lucide-react'
 import AppliedJobTable from './AppliedJobTable'
 import { useDispatch, useSelector } from 'react-redux'
 import useApi from '@/hooks/useApi'
@@ -947,10 +947,6 @@ const Profile = () => {
         { label: "Area(s) of Interest", value: moreDetails.areasOfInterest },
         { label: "Currently Looking For", value: moreDetails.currentlyLookingFor },
         { label: "Work Mode", value: moreDetails.workMode },
-        {
-            label: "Resumes",
-            value: profileResumes.map((resume) => resume.originalName || resume.name || "Resume"),
-        },
     ];
 
     return (
@@ -1046,6 +1042,55 @@ const Profile = () => {
                                 </div>
                             ))}
                         </dl>
+
+                        {/* --------------------------- saved resume view --------------------------- */}
+                        <section className="mt-6 overflow-hidden rounded-2xl border border-border/70 bg-background/70 shadow-sm" aria-labelledby="resume-view-title">
+                            <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-3">
+                                <h3 id="resume-view-title" className="text-sm font-semibold text-foreground">Resume View</h3>
+                                <span className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                                    {profileResumes.length}/{MAX_RESUMES}
+                                </span>
+                            </div>
+
+                            {profileResumes.length > 0 ? (
+                                <ul className="divide-y divide-border/70">
+                                    {profileResumes.map((resume, index) => {
+                                        const name = resume.originalName || resume.name || `Resume ${index + 1}`;
+                                        return (
+                                            <li key={resume.url || name} className="flex items-center justify-between gap-3 px-4 py-3">
+                                                <div className="min-w-0 flex-1">
+                                                    {resume.url ? (
+                                                        <a href={resume.url} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium text-foreground hover:text-primary hover:underline">
+                                                            {name}
+                                                        </a>
+                                                    ) : <span className="block truncate text-sm font-medium text-foreground">{name}</span>}
+                                                    <p className="mt-1 text-[11px] text-muted-foreground">
+                                                        Saved{formatFileSize(resume.size) ? ` · ${formatFileSize(resume.size)}` : ""}
+                                                    </p>
+                                                </div>
+                                                <div className="flex shrink-0 items-center gap-2">
+                                                    {resume.url ? (
+                                                        <a
+                                                            href={resume.url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center justify-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
+                                                            aria-label={`View ${name} in browser`}
+                                                            title={`View ${name} in browser`}
+                                                        >
+                                                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                                            <span>View</span>
+                                                        </a>
+                                                    ) : null}
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            ) : (
+                                <p className="px-4 py-5 text-center text-xs text-muted-foreground">No resumes uploaded. Click Edit to add PDF, DOC, or DOCX resumes.</p>
+                            )}
+                        </section>
                     </section>
                 ) : (
                     <>
@@ -1583,6 +1628,18 @@ const Profile = () => {
                                                 </div>
                                                 <div className="flex shrink-0 items-center gap-2">
                                                     <span className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">Saved</span>
+                                                    {resume.url ? (
+                                                        <a
+                                                            href={resume.url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
+                                                            aria-label={`View ${name}`}
+                                                            title={`View ${name} in browser`}
+                                                        >
+                                                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        </a>
+                                                    ) : null}
                                                     <button
                                                         type="button"
                                                         onClick={() => deleteSavedResume(index)}
