@@ -4,6 +4,8 @@ import { AreaOfInterest } from "../models/areasOfInterest.model.js";
 import { Skill } from "../models/skill.model.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import { randomUUID } from "crypto";
+import path from "path";
 import getDataUri from "../utils/datauri.js";
 import cloudinary from "../utils/cloudinary.js";
 
@@ -196,6 +198,28 @@ const getUploadedFile = (req, fieldName) => {
 
 const MAX_RESUMES = 3;
 const MAX_RESUME_SIZE = 5 * 1024 * 1024;
+const RESUME_DOWNLOAD_URL_TTL_SECONDS = 10 * 365 * 24 * 60 * 60;
+
+// Cloudinary raw public IDs need the original extension for correct type/download headers.
+const getResumePublicId = (originalName = "") => {
+    const extension = path.extname(originalName || "").toLowerCase();
+    return `${randomUUID()}${extension}`;
+};
+
+// Cloudinary accounts can block PDF/ZIP CDN delivery; its signed download API still returns the original file.
+const getResumeDownloadUrl = (cloudResponse) => {
+    if (!cloudResponse?.public_id) return cloudResponse?.secure_url || cloudResponse?.url || "";
+
+    return cloudinary.utils.private_download_url(
+        cloudResponse.public_id,
+        cloudResponse.format || "",
+        {
+            resource_type: cloudResponse.resource_type || "raw",
+            type: cloudResponse.type || "upload",
+            expires_at: Math.round(Date.now() / 1000) + RESUME_DOWNLOAD_URL_TTL_SECONDS,
+        },
+    );
+};
 
 const getProfileResumes = (user) => {
     const savedResumes = Array.isArray(user?.profile?.resumes) ? user.profile.resumes : [];
@@ -319,8 +343,9 @@ export const updateProfile = async (req, res) => {
             const cloudResponse = await cloudinary.uploader.upload(fileUri.content, {
                 folder: "jobportal/resumes",
                 resource_type: "raw",
+                public_id: getResumePublicId(resumeFile.originalname),
             });
-            user.profile.resume = cloudResponse.secure_url;
+            user.profile.resume = getResumeDownloadUrl(cloudResponse);
             user.profile.resumeOriginalName = resumeFile.originalname || "Resume";
         }
 
@@ -382,12 +407,11 @@ export const uploadProfileResumes = async (req, res) => {
             const cloudResponse = await cloudinary.uploader.upload(fileUri.content, {
                 folder: "jobportal/resumes",
                 resource_type: "raw",
-                use_filename: true,
-                unique_filename: true,
+                public_id: getResumePublicId(file.originalname),
             });
 
             return {
-                url: cloudResponse.secure_url,
+                url: getResumeDownloadUrl(cloudResponse),
                 originalName: file.originalname || "Resume",
                 size: file.size || 0,
                 mimeType: file.mimetype || "",
@@ -415,6 +439,58 @@ export const uploadProfileResumes = async (req, res) => {
         console.log(error);
         return res.status(500).json({
             message: error.message || "Unable to upload resumes.",
+            success: false,
+        });
+    }
+}
+
+export const deleteProfileResume = async (req, res) => {
+    try {
+        const userId = req.id; // middleware authentication
+        let user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({ message: "User not found.", success: false });
+        }
+        if (!user.profile) user.profile = {};
+
+        const resumeIndex = Number(req.params.index);
+        if (!Number.isInteger(resumeIndex) || resumeIndex < 0) {
+            return res.status(400).json({ message: "Invalid resume selection.", success: false });
+        }
+
+        const currentResumes = getProfileResumes(user);
+        if (resumeIndex >= currentResumes.length) {
+            return res.status(404).json({ message: "Resume not found.", success: false });
+        }
+
+        const remainingResumes = currentResumes.filter((_, index) => index !== resumeIndex);
+        user.profile.resumes = remainingResumes;
+
+        // Keep legacy resume fields pointing at the first remaining resume.
+        if (remainingResumes.length > 0) {
+            user.profile.resume = remainingResumes[0].url || "";
+            user.profile.resumeOriginalName = remainingResumes[0].originalName || "Resume";
+        } else {
+            user.profile.resume = "";
+            user.profile.resumeOriginalName = "";
+        }
+
+        user.markModified("profile.resumes");
+        user.markModified("profile.resume");
+        user.markModified("profile.resumeOriginalName");
+
+        await user.save();
+
+        return res.status(200).json({
+            message: "Resume removed successfully.",
+            success: true,
+            user: toPublicUser(user),
+            resumes: user.profile.resumes || [],
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            message: error.message || "Unable to remove resume.",
             success: false,
         });
     }

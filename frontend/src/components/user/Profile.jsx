@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
-import { Camera, Loader2, Save, Sparkles, X } from 'lucide-react'
+import { Camera, Loader2, Save, Sparkles, Trash2, X } from 'lucide-react'
 import AppliedJobTable from './AppliedJobTable'
 import { useDispatch, useSelector } from 'react-redux'
 import useApi from '@/hooks/useApi'
@@ -330,7 +330,7 @@ const ChoiceGroup = ({ name, label, value = "", options, onSelect, multiple = fa
                 {required ? <span className="text-destructive"> *</span> : null}
             </Label>
             <div
-                className="flex flex-wrap gap-2"
+                className="flex flex-wrap gap-2 mt-2"
                 role={multiple ? "group" : "radiogroup"}
                 aria-label={label}
                 aria-required={required || undefined}
@@ -388,6 +388,7 @@ const Profile = () => {
     const [resumeFiles, setResumeFiles] = useState([]);   // Pending PDF / DOC / DOCX uploads (max 3 total, 5 MB each)
     const [resumeUploading, setResumeUploading] = useState(false);
     const [resumeUploadProgress, setResumeUploadProgress] = useState(0);   // Real-time percentage 0–100
+    const [deletingSavedResumeIndex, setDeletingSavedResumeIndex] = useState(null);   // Which saved resume is being removed
     const [photoPreview, setPhotoPreview] = useState(user?.profile?.profilePhoto || "");
     const dispatch = useDispatch();
     const api = useApi();
@@ -710,7 +711,7 @@ const Profile = () => {
         const inputElement = e.target;
         if (selectedFiles.length === 0) return;
 
-        if (resumeUploading || loading) {
+        if (resumeUploading || loading || deletingSavedResumeIndex !== null) {
             inputElement.value = "";
             return;
         }
@@ -791,6 +792,28 @@ const Profile = () => {
     const removeResume = (resumeIndex) => {
         if (resumeUploading) return;
         setResumeFiles((prev) => prev.filter((_, index) => index !== resumeIndex));
+    }
+
+    const deleteSavedResume = async (resumeIndex) => {
+        if (resumeUploading || loading || deletingSavedResumeIndex !== null) return;
+
+        const resumeName = profileResumes[resumeIndex]?.originalName
+            || profileResumes[resumeIndex]?.name
+            || `Resume ${resumeIndex + 1}`;
+
+        try {
+            setDeletingSavedResumeIndex(resumeIndex);
+
+            const res = await api.delete(`${USER_API_END_POINT}/profile/resumes/${resumeIndex}`);
+            if (!res.data.success) throw new Error(res.data.message || "Failed to remove resume");
+
+            dispatch(setUser(res.data.user));
+            toast.success(res.data.message || `Removed "${resumeName}".`);
+        } catch (error) {
+            toast.error(error.message || "Failed to remove resume.");
+        } finally {
+            setDeletingSavedResumeIndex(null);
+        }
     }
 
     const submitMoreDetails = async (e) => {
@@ -1510,7 +1533,7 @@ const Profile = () => {
                                 multiple
                                 accept={RESUME_ACCEPT}
                                 onChange={resumeChangeHandler}
-                                disabled={resumeUploading || loading || totalResumes >= MAX_RESUMES}
+                                disabled={resumeUploading || loading || totalResumes >= MAX_RESUMES || deletingSavedResumeIndex !== null}
                                 required={totalResumes === 0}
                                 className="cursor-pointer rounded-xl bg-background/80 shadow-sm disabled:cursor-not-allowed"
                             />
@@ -1558,7 +1581,23 @@ const Profile = () => {
                                                         Saved{formatFileSize(resume.size) ? ` · ${formatFileSize(resume.size)}` : ""}
                                                     </p>
                                                 </div>
-                                                <span className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">Saved</span>
+                                                <div className="flex shrink-0 items-center gap-2">
+                                                    <span className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">Saved</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => deleteSavedResume(index)}
+                                                        disabled={resumeUploading || loading || deletingSavedResumeIndex !== null}
+                                                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+                                                        aria-label={`Delete ${name}`}
+                                                        title={`Delete ${name}`}
+                                                    >
+                                                        {deletingSavedResumeIndex === index ? (
+                                                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                                        ) : (
+                                                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        )}
+                                                    </button>
+                                                </div>
                                             </div>
                                         );
                                     })}

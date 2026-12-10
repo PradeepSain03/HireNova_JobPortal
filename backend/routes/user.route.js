@@ -1,5 +1,5 @@
 import express from "express";
-import { login, logout, register, searchProfileInterests, searchProfileSkills, updateProfile, uploadProfileResumes } from "../controllers/user.controller.js";
+import { deleteProfileResume, login, logout, register, searchProfileInterests, searchProfileSkills, updateProfile, uploadProfileResumes } from "../controllers/user.controller.js";
 import isAuthenticated from "../middlewares/isAuthenticated.js";
 import { profileUpload, resumeUpload, singleUpload } from "../middlewares/mutler.js";
  
@@ -21,6 +21,7 @@ router.route("/profile/resumes").post(isAuthenticated, (req, res, next) => {
         return res.status(400).json({ success: false, message });
     });
 }, uploadProfileResumes);
+router.route("/profile/resumes/:index").delete(isAuthenticated, deleteProfileResume);
 router.route("/profile/interests/search").get(isAuthenticated,searchProfileInterests);
 router.route("/profile/skills/search").get(isAuthenticated,searchProfileSkills);
 
