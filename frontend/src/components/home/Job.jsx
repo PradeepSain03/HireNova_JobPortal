@@ -5,17 +5,24 @@ import { Bookmark, BookmarkCheck, Building2, Loader2, MapPin } from 'lucide-reac
 import { Avatar, AvatarImage, AvatarFallback } from '../ui/avatar'
 import { Badge } from '../ui/badge'
 import { useNavigate } from 'react-router-dom'
-import { useSelector } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import { toast } from 'sonner'
 import useApi from '@/hooks/useApi'
 import { SAVED_JOBS_API_END_POINT } from '@/utils/constant'
+import { addSavedJobId } from '@/redux/jobSlice'
 
 const Job = ({ job }) => {
     const navigate = useNavigate();
     const api = useApi();
+    const dispatch = useDispatch();
     const { user } = useSelector(store => store.auth);
-    const [isSaved, setIsSaved] = useState(false);
+    const savedJobIds = useSelector(store => (Array.isArray(store.job?.savedJobIds) ? store.job.savedJobIds : []));
     const [isSaving, setIsSaving] = useState(false);
+
+    const jobId = job?._id === null || job?._id === undefined ? '' : String(job._id);
+    // Saved state comes from the server-backed store, not per-card local state,
+    // so it survives refresh/browser close and stays in sync across pages.
+    const isSaved = Boolean(jobId) && savedJobIds.map(String).includes(jobId);
 
     const daysAgoFunction = (mongodbTime) => {
         if (!mongodbTime) return null;
@@ -30,17 +37,17 @@ const Job = ({ job }) => {
     const postedLabel = daysAgo === null ? null : daysAgo === 0 ? "Today" : `${daysAgo} days ago`;
 
     const saveForLaterHandler = async () => {
-        if (!user || !job?._id || isSaving) return;
+        if (!user || !jobId || isSaving || isSaved) return;
 
         try {
             setIsSaving(true);
-            const res = await api.post(`${SAVED_JOBS_API_END_POINT}/${job._id}`);
+            const res = await api.post(`${SAVED_JOBS_API_END_POINT}/${jobId}`);
             if (!res.data.success) throw new Error(res.data.message || "Failed to save job.");
 
-            setIsSaved(true);
+            // Server confirmed (created or already saved); mark it saved everywhere.
+            dispatch(addSavedJobId(jobId));
             toast.success(res.data.message || "Job saved for later.");
         } catch (error) {
-            setIsSaved(false);
             toast.error(error.message || "Failed to save job.");
         } finally {
             setIsSaving(false);
@@ -97,7 +104,7 @@ const Job = ({ job }) => {
                     <Button
                         type="button"
                         onClick={saveForLaterHandler}
-                        disabled={isSaving || !job?._id || isSaved}
+                        disabled={isSaving || !jobId || isSaved}
                         className="flex-1 rounded-full bg-primary transition-colors hover:bg-primary/90"
                         aria-label={isSaved ? `${job?.title || 'Job'} saved for later` : `Save ${job?.title || 'job'} for later`}
                     >

@@ -9,6 +9,7 @@ const jobSlice = createSlice({
         searchJobByText:"",
         allAppliedJobs:[],
         searchedQuery:"",
+        savedJobIds:[],
     },
     reducers:{
         // actions
@@ -29,6 +30,23 @@ const jobSlice = createSlice({
         },
         setSearchedQuery:(state,action) => {
             state.searchedQuery = action.payload;
+        },
+        // Saved-for-later job ids, synced from the server per logged-in user.
+        setSavedJobIds:(state,action) => {
+            const ids = Array.isArray(action.payload) ? action.payload : [];
+            state.savedJobIds = [...new Set(ids.map((id) => String(id)).filter(Boolean))];
+        },
+        addSavedJobId:(state,action) => {
+            const id = action.payload === null || action.payload === undefined ? '' : String(action.payload);
+            if (!id) return;
+            const current = Array.isArray(state.savedJobIds) ? state.savedJobIds.map(String) : [];
+            if (!current.includes(id)) state.savedJobIds = [...current, id];
+        },
+        removeSavedJobId:(state,action) => {
+            const id = action.payload === null || action.payload === undefined ? '' : String(action.payload);
+            if (!id) return;
+            const current = Array.isArray(state.savedJobIds) ? state.savedJobIds : [];
+            state.savedJobIds = current.filter((savedId) => String(savedId) !== id);
         }
     }
 });
@@ -38,6 +56,9 @@ export const {
     setAllAdminJobs,
     setSearchJobByText, 
     setAllAppliedJobs,
-    setSearchedQuery
+    setSearchedQuery,
+    setSavedJobIds,
+    addSavedJobId,
+    removeSavedJobId
 } = jobSlice.actions;
 export default jobSlice.reducer;

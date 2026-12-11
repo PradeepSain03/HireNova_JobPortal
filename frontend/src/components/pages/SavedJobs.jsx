@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Bookmark, Loader2, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'sonner';
 import Navbar from '../shared/Navbar';
 import Job from '../home/Job';
 import { Button } from '../ui/button';
 import useApi from '@/hooks/useApi';
 import { SAVED_JOBS_API_END_POINT } from '@/utils/constant';
+import { removeSavedJobId, setSavedJobIds } from '@/redux/jobSlice';
 
 const SavedJobs = () => {
     const { user } = useSelector((store) => store.auth);
+    const dispatch = useDispatch();
     const api = useApi();
 
     const [jobs, setJobs] = useState([]);
@@ -22,6 +24,7 @@ const SavedJobs = () => {
         if (!user) {
             setJobs([]);
             setIsLoading(false);
+            dispatch(setSavedJobIds([]));
             return undefined;
         }
 
@@ -35,7 +38,13 @@ const SavedJobs = () => {
                 if (cancelled) return;
 
                 if (!res.data.success) throw new Error(res.data.message || 'Unable to load saved jobs.');
-                setJobs(Array.isArray(res.data.jobs) ? res.data.jobs : []);
+                const fetchedJobs = Array.isArray(res.data.jobs) ? res.data.jobs : [];
+                setJobs(fetchedJobs);
+
+                const savedIds = Array.isArray(res.data.savedJobIds)
+                    ? res.data.savedJobIds
+                    : fetchedJobs.map((job) => job?._id).filter(Boolean);
+                dispatch(setSavedJobIds(savedIds.map((id) => String(id))));
             } catch (fetchError) {
                 if (cancelled) return;
                 setError(fetchError.message || 'Unable to load saved jobs.');
@@ -46,7 +55,7 @@ const SavedJobs = () => {
 
         fetchSavedJobs();
         return () => { cancelled = true; };
-    }, [api, user]);
+    }, [api, dispatch, user]);
 
     const removeSavedJob = async (jobId) => {
         if (!user || !jobId || removingJobId) return;
@@ -57,6 +66,7 @@ const SavedJobs = () => {
             if (!res.data.success) throw new Error(res.data.message || 'Unable to remove saved job.');
 
             setJobs((currentJobs) => currentJobs.filter((job) => String(job?._id) !== String(jobId)));
+            dispatch(removeSavedJobId(String(jobId)));
             toast.success(res.data.message || 'Job removed from saved jobs.');
         } catch (removeError) {
             toast.error(removeError.message || 'Unable to remove saved job.');

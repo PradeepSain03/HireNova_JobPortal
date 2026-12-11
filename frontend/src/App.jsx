@@ -16,11 +16,13 @@ import PostJob from './components/admin/PostJob'
 import Applicants from './components/admin/Applicants'
 import ProtectedRoute from './components/admin/ProtectedRoute'
 import ProfileCompletionFloatingButton from './components/shared/ProfileCompletionFloatingButton'
+import SavedJobsSync from './components/shared/SavedJobsSync'
 
 
 function AppLayout() {
   return (
     <>
+      <SavedJobsSync />
       <Outlet />
       <ProfileCompletionFloatingButton />
     </>
