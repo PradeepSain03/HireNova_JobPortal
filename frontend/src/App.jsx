@@ -1,4 +1,4 @@
-import { createBrowserRouter, Outlet, RouterProvider } from 'react-router-dom'
+import { createBrowserRouter, Outlet, RouterProvider, useLocation } from 'react-router-dom'
 import Login from './components/auth/Login'
 import Signup from './components/auth/Signup'
 import Home from './components/pages/Home'
@@ -17,14 +17,27 @@ import Applicants from './components/admin/Applicants'
 import ProtectedRoute from './components/admin/ProtectedRoute'
 import ProfileCompletionFloatingButton from './components/shared/ProfileCompletionFloatingButton'
 import SavedJobsSync from './components/shared/SavedJobsSync'
+import EmployerHome from './components/employer/EmployerHome'
+import EmployerLogin from './components/employer/EmployerLogin'
+import EmployerSignup from './components/employer/EmployerSignup'
+import EmployerDashboard from './components/employer/EmployerDashboard'
+import EmployerCompanies from './components/employer/EmployerCompanies'
+import EmployerPostJob from './components/employer/EmployerPostJob'
+import EmployerContact from './components/employer/EmployerContact'
+import EmployerJobs from './components/employer/EmployerJobs'
+import EmployerApplicants from './components/employer/EmployerApplicants'
+import EmployerProtectedRoute from './components/employer/EmployerProtectedRoute'
 
 
 function AppLayout() {
+  const location = useLocation();
+  const isEmployerRoute = location.pathname === '/employer' || location.pathname.startsWith('/employer/');
+
   return (
     <>
       <SavedJobsSync />
       <Outlet />
-      <ProfileCompletionFloatingButton />
+      {!isEmployerRoute && <ProfileCompletionFloatingButton />}
     </>
   )
 }
@@ -61,6 +74,42 @@ const appRouter = createBrowserRouter([
       {
         path: "/saved-jobs",
         element: <SavedJobs />
+      },
+      {
+        path: "/employer",
+        element: <EmployerHome />
+      },
+      {
+        path: "/employer/login",
+        element: <EmployerLogin />
+      },
+      {
+        path: "/employer/signup",
+        element: <EmployerSignup />
+      },
+      {
+        path: "/employer/dashboard",
+        element: <EmployerProtectedRoute><EmployerDashboard /></EmployerProtectedRoute>
+      },
+      {
+        path: "/employer/companies",
+        element: <EmployerProtectedRoute><EmployerCompanies /></EmployerProtectedRoute>
+      },
+      {
+        path: "/employer/post-job",
+        element: <EmployerProtectedRoute><EmployerPostJob /></EmployerProtectedRoute>
+      },
+      {
+        path: "/employer/contact",
+        element: <EmployerContact />
+      },
+      {
+        path: "/employer/jobs",
+        element: <EmployerProtectedRoute><EmployerJobs /></EmployerProtectedRoute>
+      },
+      {
+        path: "/employer/jobs/:id/applicants",
+        element: <EmployerProtectedRoute><EmployerApplicants /></EmployerProtectedRoute>
       },
       {
         path: "/my-applications",

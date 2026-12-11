@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import Navbar from "../shared/Navbar";
 import HeroSection from "../home/HeroSection";
 import CategoryCarousel from "../home/CategoryCarousel";
@@ -55,9 +55,9 @@ const Home = () => {
   const navigate = useNavigate();
   useEffect(() => {
     if (user?.role === "recruiter") {
-      navigate("/admin/companies");
+      navigate("/employer/dashboard");
     }
-  }, []);
+  }, [navigate, user?.role]);
   return (
     <div>
       <div className="hero-section">

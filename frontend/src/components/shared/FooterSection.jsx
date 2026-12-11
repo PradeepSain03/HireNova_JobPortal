@@ -1,4 +1,3 @@
-import React from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import {
@@ -25,9 +24,10 @@ const footerColumns = [
   {
     title: "For Employers",
     links: [
-      { label: "Post a Job", to: "/admin/jobs/create" },
-      { label: "Find Talent", to: "/admin/companies" },
-      { label: "Employer Dashboard", to: "/admin/companies" },
+      { label: "Employer Home", to: "/employer" },
+      { label: "Post a Job", to: "/employer/post-job" },
+      { label: "Find Talent", to: "/employer/jobs" },
+      { label: "Employer Dashboard", to: "/employer/dashboard" },
     ],
   },
   {

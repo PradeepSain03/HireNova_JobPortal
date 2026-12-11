@@ -31,8 +31,8 @@ const studentLinks = [
 ]
 
 const recruiterLinks = [
-    { to: '/admin/companies', label: 'Companies' },
-    { to: '/admin/jobs', label: 'Jobs' },
+    { to: '/employer/companies', label: 'Companies' },
+    { to: '/employer/jobs', label: 'Jobs' },
 ]
 
 /* ------------------------------- helpers -------------------------------- */
@@ -189,6 +189,18 @@ const Navbar = () => {
             >
                 <UserPlus className="h-4 w-4" aria-hidden="true" />
                 Sign up
+            </Link>
+            <Link
+                to="/employer"
+                onClick={onNavigate}
+                className={cn(
+                    buttonVariants({ variant: 'outline', size: 'sm' }),
+                    'gap-1.5',
+                    fullWidth && 'w-full justify-center',
+                )}
+            >
+                <Briefcase className="h-4 w-4" aria-hidden="true" />
+                For Employer
             </Link>
         </>
     );
