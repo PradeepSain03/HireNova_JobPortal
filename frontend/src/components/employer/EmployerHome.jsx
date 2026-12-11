@@ -9,6 +9,11 @@ import {
 } from 'lucide-react';
 import EmployerNavbar from './EmployerNavbar';
 import EmployerFooter from './EmployerFooter';
+import EmployerCompanyCarousel from './EmployerCompanyCarousel';
+import EmployerTestimonials from './EmployerTestimonials';
+import Heading from '../ui/heading';
+import StepCard from '../home/StepCard';
+import flight from '../../assets/flight.png';
 import { Button } from '../ui/button';
 import employerHomePage from '../../assets/employer_homePage.png';
 
@@ -18,24 +23,28 @@ const employerSteps = [
         description: 'Set up your recruiter workspace with your company contact details.',
         icon: Users,
         to: '/employer/signup',
+        className: 'lg:-translate-y-3',
     },
     {
         title: 'Build company profile',
         description: 'Add your company, logo, website, location, and employer brand.',
         icon: Building2,
         to: '/employer/companies',
+        className: 'lg:translate-y-3 pt-2',
     },
     {
         title: 'Post a job',
         description: 'Publish roles with requirements, salary, location, type, and openings.',
         icon: Briefcase,
         to: '/employer/post-job',
+        className: 'lg:-translate-y-3',
     },
     {
         title: 'Review applicants',
         description: 'Open applications, review candidates, and update hiring status.',
         icon: ClipboardList,
         to: '/employer/jobs',
+        className: 'lg:translate-y-3',
     },
 ];
 
@@ -95,6 +104,8 @@ const EmployerHome = () => (
                 </div>
             </section>
 
+            <EmployerCompanyCarousel />
+
             <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8" aria-labelledby="employer-features-title">
                 <div className="mx-auto max-w-2xl text-center">
                     <h2 id="employer-features-title" className="text-3xl font-bold tracking-tight">
@@ -120,36 +131,37 @@ const EmployerHome = () => (
                 </div>
             </section>
 
-            <section className="bg-muted/40 py-16" aria-labelledby="employer-steps-title">
-                <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <div className="mx-auto max-w-2xl text-center">
-                        <h2 id="employer-steps-title" className="text-3xl font-bold tracking-tight">
-                            Post a role in four steps
-                        </h2>
-                    </div>
-                    <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                        {employerSteps.map((step, index) => {
-                            const Icon = step.icon;
-                            return (
-                                <Link
-                                    key={step.title}
-                                    to={step.to}
-                                    className="group rounded-2xl border border-border bg-card p-5 transition-all hover:-translate-y-1 hover:border-primary hover:shadow-lg"
-                                >
-                                    <div className="flex items-center justify-between">
-                                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                            <Icon className="h-5 w-5" aria-hidden="true" />
-                                        </span>
-                                        <span className="text-sm font-bold text-muted-foreground">{index + 1}</span>
-                                    </div>
-                                    <h3 className="mt-4 font-semibold group-hover:text-primary">{step.title}</h3>
-                                    <p className="mt-2 text-sm leading-6 text-muted-foreground">{step.description}</p>
-                                </Link>
-                            );
-                        })}
-                    </div>
+            <section>
+                <div id="employer-steps-title">
+                    <Heading
+                        text="Find & Hire in"
+                        subText="4 Quick Easy Steps"
+                        className="text-center mt-10"
+                        subTextClassname="pl-2 text-primary"
+                        smallText="The quickest and most effective way to find great talent, hire faster, and grow your business."
+                    />
+                </div>
+                <div className="bg-cover bg-no-repeat sm:p-5"
+                style={{ backgroundImage: `url(${flight})`, minHeight: '40vh' }}
+                aria-labelledby="employer-steps-title">
+
+
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mx-4 sm:mx-8 lg:mx-14 mt-10 sm:mt-16 px-2">
+                    {employerSteps.map((step) => (
+                        <Link key={step.title} to={step.to} className="block h-full">
+                            <StepCard
+                                icon={step.icon}
+                                title={step.title}
+                                description={step.description}
+                                className={`h-full ${step.className}`}
+                            />
+                        </Link>
+                    ))}
+                </div>
                 </div>
             </section>
+
+            <EmployerTestimonials />
 
             <section className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
                 <h2 className="text-3xl font-bold">Ready to hire?</h2>
