@@ -61,22 +61,24 @@ const EmployerHome = () => (
     <div className="min-h-screen bg-background text-foreground">
         <main>
             <section
-                className="relative flex min-h-[calc(100vh-20px)] flex-col overflow-hidden bg-cover bg-center bg-no-repeat before:absolute before:inset-0 dark:before:bg-[#00000096] before:bg-[#ffffff9f]"
+                className="relative flex min-h-[calc(100vh-20px)] flex-col overflow-hidden bg-cover bg-center bg-no-repeat"
                 style={{ backgroundImage: `url(${employerHomePage})` }}
                 aria-labelledby="employer-hero-title"
             >
-                <div className="absolute inset-0 bg-black/45" aria-hidden="true" />
+                <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-transparent" aria-hidden="true" />
                 <EmployerNavbar transparent />
-                <div className="relative z-10 flex w-full flex-1 my-14 justify-start px-4 pb-16 pt-12 sm:px-6 lg:px-8">
-                    <div className="w-full max-w-4xl text-left">
-                        <h1 id="employer-hero-title" className="text-[3.875rem] font-bold text-black sm:text-4xl lg:text-5xl">
-                            Build Your Dream Team <br />
-                            <span className="text-white">Shape The Future</span>
+                <div className="relative z-10 flex w-full flex-1 items-center justify-start px-4 pb-16 pt-12 sm:px-6 sm:pb-20 sm:pt-16 lg:px-8">
+                    <div className="w-full min-w-0 max-w-4xl text-left">
+                        <h1 id="employer-hero-title" className="max-w-full text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
+                            <span className="text-white">Build Your Dream Team.</span> <br />
+                            <span className="bg-gradient-to-r from-blue-400 via-blue-500 to-cyan-400 bg-clip-text text-transparent">
+                                Shape The Future.
+                            </span>
                         </h1>
-                        <p className="mt-2 max-w-2xl text-sm leading-7 text-white/90 sm:text-base">
+                        <p className="mt-4 max-w-2xl text-sm leading-7 text-white/90 sm:text-base sm:leading-7">
                             Discover exceptional talent and find the right people to grow your business.
                         </p>
-                        <div className="mt-4 flex flex-col items-start justify-start gap-3 sm:flex-row sm:items-center">
+                        <div className="mt-6 flex flex-col items-start justify-start gap-3 sm:flex-row sm:items-center">
                             <Button asChild size="lg" className="w-full rounded-full sm:w-auto">
                                 <Link to="/employer/signup">Post for Free</Link>
                             </Button>

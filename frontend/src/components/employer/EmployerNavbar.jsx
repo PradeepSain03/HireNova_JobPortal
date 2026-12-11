@@ -125,20 +125,20 @@ const EmployerNavbar = ({ transparent = false }) => {
                 ? 'border-b border-transparent bg-transparent shadow-none'
                 : 'border-b border-border/60 bg-background/90 shadow-sm backdrop-blur-xl',
         )}>
-            <nav aria-label="Employer navigation" className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-                <Link to="/employer" onClick={closeMobile} className="group flex shrink-0 items-center gap-2.5" aria-label="Employer home">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/30 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-105">
+            <nav aria-label="Employer navigation" className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
+                <Link to="/employer" onClick={closeMobile} className="group flex min-w-0 items-center gap-2.5" aria-label="Employer home">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/30 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-105">
                         <Briefcase className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    <span className={cn('text-xl font-bold tracking-tight sm:text-2xl', transparent ? 'text-white' : 'text-foreground')}>
+                    <span className={cn('truncate text-lg font-bold tracking-tight sm:text-xl', transparent ? 'text-white' : 'text-foreground')}>
                         Hire<span className="text-accent">Nova</span>
-                        <span className={cn('ml-1 text-sm font-semibold', transparent ? 'text-white/90' : 'text-primary')}>Employer</span>
+                        <span className={cn('ml-1 hidden text-sm font-semibold sm:inline', transparent ? 'text-white/90' : 'text-primary')}>Employer</span>
                     </span>
                 </Link>
 
-                <ul className="hidden items-center gap-1 md:flex">{renderLinks()}</ul>
+                <ul className="hidden items-center gap-1 xl:flex">{renderLinks()}</ul>
 
-                <div className="hidden items-center gap-2 md:flex">
+                <div className="hidden items-center gap-2 xl:flex">
                     {user ? (
                         <>
                             <span className="max-w-[10rem] truncate text-sm font-medium text-muted-foreground">
@@ -152,11 +152,11 @@ const EmployerNavbar = ({ transparent = false }) => {
                     ) : renderAuthLinks()}
                 </div>
 
-                <div className="flex items-center md:hidden">
+                <div className="flex shrink-0 items-center xl:hidden">
                     <button
                         type="button"
                         className={cn(
-                            'inline-flex h-10 w-10 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                             transparent
                                 ? 'text-white hover:!bg-white/10 hover:!text-white'
                                 : 'text-foreground hover:!bg-muted hover:!text-foreground',
@@ -173,7 +173,7 @@ const EmployerNavbar = ({ transparent = false }) => {
 
             {mobileOpen && (
                 <div id="employer-mobile-menu" className={cn(
-                    'border-t px-4 py-4 backdrop-blur-xl md:hidden',
+                    'border-t px-4 py-4 backdrop-blur-xl xl:hidden',
                     transparent ? 'border-white/10 bg-black/90' : 'border-border bg-background/95',
                 )}>
                     <ul className="flex flex-col gap-1">{renderLinks(true)}</ul>
