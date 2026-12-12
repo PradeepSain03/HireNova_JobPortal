@@ -19,21 +19,21 @@ import employerHomePage from '../../assets/employer_homePage.png';
 
 const employerSteps = [
     {
-        title: 'Create employer accounts',
+        title: 'Create employer account',
         description: 'Set up your recruiter workspace with your company contact details.',
         icon: Users,
         to: '/employer/signup',
         className: 'lg:-translate-y-3',
     },
     {
-        title: 'Build company profiles',
+        title: 'Build company profile',
         description: 'Add your company, logo, website, location, and employer brand.',
         icon: Building2,
         to: '/employer/companies',
         className: 'lg:translate-y-3 pt-2',
     },
     {
-        title: 'Post a jobs',
+        title: 'Post a job',
         description: 'Publish roles with requirements, salary, location, type, and openings.',
         icon: Briefcase,
         to: '/employer/post-job',
