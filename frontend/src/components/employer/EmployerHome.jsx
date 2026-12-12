@@ -34,14 +34,14 @@ const employerSteps = [
     },
     {
         title: 'Post a job',
-        description: 'Publish roles with requirements, salary, location, type, and openings.',
+        description: 'Publish a roles with requirements, salary, location, type, and openings.',
         icon: Briefcase,
         to: '/employer/post-job',
         className: 'lg:-translate-y-3',
     },
     {
         title: 'Review applicants',
-        description: 'Open applications, review candidates, and update hiring status.',
+        description: 'Open a applications, review candidates, and update hiring status.',
         icon: ClipboardList,
         to: '/employer/jobs',
         className: 'lg:translate-y-3',
