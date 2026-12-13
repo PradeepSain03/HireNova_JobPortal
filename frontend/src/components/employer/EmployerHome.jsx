@@ -16,6 +16,7 @@ import StepCard from '../home/StepCard';
 import flight from '../../assets/flight.png';
 import { Button } from '../ui/button';
 import employerHomePage from '../../assets/employer_homePage.png';
+import Faq from './Faq';
 
 const employerSteps = [
     {
@@ -32,6 +33,7 @@ const employerSteps = [
         to: '/employer/companies',
         className: 'lg:translate-y-3 pt-2',
     },
+  
     {
         title: 'Post a job',
         description: 'Publish roles with requirements, salary, location, type, and openings.',
@@ -162,6 +164,7 @@ const EmployerHome = () => (
             </section>
 
             <EmployerTestimonials />
+            <Faq />
 
             <section className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
                 <h2 className="text-3xl font-bold">Ready to hire?</h2>
