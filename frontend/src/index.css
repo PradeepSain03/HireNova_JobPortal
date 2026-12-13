@@ -280,9 +280,11 @@
 
 
 /* Buttons: hover background -> black (token-driven; not in any @layer so it
-   wins over per-component hover utilities). Tune via --hover/--hover-foreground. */
-button:not(:disabled):hover,
-[role="button"]:not(:disabled):hover {
+   wins over per-component hover utilities). Tune via --hover/--hover-foreground.
+   Add .no-btn-hover to any button that manages its own hover (e.g. accordion
+   rows) so this global rule does not override it. */
+button:not(:disabled):not(.no-btn-hover):hover,
+[role="button"]:not(:disabled):not(.no-btn-hover):hover {
   background-color: hsl(var(--hover));
   color: hsl(var(--hover-foreground));
 }

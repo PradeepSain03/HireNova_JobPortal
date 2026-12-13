@@ -59,7 +59,7 @@ const FaqItem = ({ item, openId, setOpenId }) => {
       <button
         type="button"
         onClick={toggle}
-        className="flex w-full items-center justify-between py-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className="no-btn-hover flex w-full items-center justify-between rounded-lg px-2 py-4 text-left transition-colors hover:bg-primary/5 dark:hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         aria-expanded={isOpen}
         aria-controls={`faq-content-${item.id}`}
       >
@@ -109,7 +109,6 @@ const Faq = ({ className = "" }) => {
       id="faqs"
       className={`mx-auto max-w-7xl py-10 ${className}`}
     >
-      <div className="mx-18 ">
         <Heading
           text="Frequently Asked"
           subText="Questions"
@@ -117,6 +116,7 @@ const Faq = ({ className = "" }) => {
           className="text-center text-3xl sm:text-4xl font-bold "
           subTextClassname="pl-1 text-primary sm:pl-2"
         />
+      <div className="mx-8 lg:mx-18">
 
         <div className="space-y-0 mt-16">
           {FAQS.map((item) => (

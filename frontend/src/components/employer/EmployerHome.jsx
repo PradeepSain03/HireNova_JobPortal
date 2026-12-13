@@ -17,6 +17,7 @@ import flight from '../../assets/flight.png';
 import { Button } from '../ui/button';
 import employerHomePage from '../../assets/employer_homePage.png';
 import Faq from './Faq';
+import CTABanner from '../home/CTABanner';
 
 const employerSteps = [
     {
@@ -108,37 +109,14 @@ const EmployerHome = () => (
 
             <EmployerCompanyCarousel />
 
-            <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8" aria-labelledby="employer-features-title">
-                <div className="mx-auto max-w-2xl text-center">
-                    <h2 id="employer-features-title" className="text-3xl font-bold tracking-tight">
-                        Everything employers need
-                    </h2>
-                    <p className="mt-3 text-muted-foreground">
-                        A separate employer setup for companies, roles, and applicants.
-                    </p>
-                </div>
-                <div className="mt-10 grid gap-5 md:grid-cols-3">
-                    {employerFeatures.map((feature) => {
-                        const Icon = feature.icon;
-                        return (
-                            <article key={feature.title} className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-                                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                                    <Icon className="h-5 w-5" aria-hidden="true" />
-                                </span>
-                                <h3 className="mt-5 text-lg font-semibold">{feature.title}</h3>
-                                <p className="mt-2 text-sm leading-6 text-muted-foreground">{feature.description}</p>
-                            </article>
-                        );
-                    })}
-                </div>
-            </section>
+           
 
             <section>
                 <div id="employer-steps-title">
                     <Heading
                         text="Find & Hire in"
                         subText="4 Quick Easy Steps"
-                        className="text-center mt-10"
+                        className="text-center mt-20"
                         subTextClassname="pl-2 text-primary"
                         smallText="The quickest and most effective way to find great talent, hire faster, and grow your business."
                     />
@@ -166,18 +144,27 @@ const EmployerHome = () => (
             <EmployerTestimonials />
             <Faq />
 
-            <section className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
-                <h2 className="text-3xl font-bold">Ready to hire?</h2>
-                <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
-                    Start an employer account and publish your first opening.
-                </p>
-                <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-                    <Button asChild className="rounded-full">
-                        <Link to="/employer/signup">Get started</Link>
-                    </Button>
-                    <Button asChild variant="outline" className="rounded-full">
-                        <Link to="/employer/dashboard">Open dashboard</Link>
-                    </Button>
+            <section className="relative overflow-hidden rounded-l-3xl bg-cover bg-center bg-no-repeat lg:mx-14 mx-6 max-w-7xl px-4 py-8 sm:px-6 lg:px-8 mt-12 mb-12" aria-labelledby="employer-cta-title" style={{ backgroundImage: `linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)` }}>
+                <div className="relative  max-w-2xl text-left">
+                    <span id="employer-cta-title" className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3  text-xs font-medium text-accent ring-1 ring-white/10 mb-4 block">
+                        <span className="h-2.5 w-2.5 rounded-full bg-accent" aria-hidden="true" />
+                        India&apos;s #1 Early-Career Talent Marketplace
+                    </span>
+                    <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                        You deserve this <span className="text-primary">Unfair Advantage!</span>
+                    </h2>
+                    <p className="mt-4 max-w-xl text-sm leading-6 text-white/90 sm:text-base">
+                        Do not juggle with disconnected tools to hire one batch of early-career talent.{' '}
+                        <span className="text-white">Let Internshala replace them all.</span>
+                    </p>
+                    <div className="mt-8 flex flex-col  gap-3 sm:flex-row ">
+                        <Button asChild size="lg" className="w-full rounded-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90">
+                            <Link to="/employer/signup">Post for Free</Link>
+                        </Button>
+                        <Button asChild variant="outline" size="lg" className="w-full rounded-full border-white bg-transparent text-white hover:!bg-white hover:!text-foreground sm:w-auto">
+                            <Link to="/employer/contact">Get in Touch</Link>
+                        </Button>
+                    </div>
                 </div>
             </section>
         </main>
