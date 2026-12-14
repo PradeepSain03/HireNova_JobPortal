@@ -15,7 +15,6 @@ import Heading from '../ui/heading';
 import StepCard from '../home/StepCard';
 import flight from '../../assets/flight.png';
 import { Button } from '../ui/button';
-import employerHomePage from '../../assets/employer_homePage.png';
 import Faq from './Faq';
 import CTABanner from '../home/CTABanner';
 
@@ -73,11 +72,9 @@ const EmployerHome = () => (
     <div className="min-h-screen bg-background text-foreground">
         <main>
             <section
-                className="relative flex min-h-[calc(100vh-20px)] flex-col overflow-hidden bg-cover bg-center bg-no-repeat"
-                style={{ backgroundImage: `url(${employerHomePage})` }}
+                className="employer-hero relative flex min-h-[calc(100vh-20px)] flex-col overflow-hidden"
                 aria-labelledby="employer-hero-title"
             >
-                <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-transparent" aria-hidden="true" />
                 <EmployerNavbar transparent />
                 <div className="relative z-10 flex w-full flex-1 items-center justify-start px-4 pb-16 pt-12 sm:px-6 sm:pb-20 sm:pt-16 lg:px-8">
                     <div className="w-full min-w-0 max-w-4xl text-left">

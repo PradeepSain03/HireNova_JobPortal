@@ -17,7 +17,6 @@ const EmployerSignup = () => {
         email: '',
         phoneNumber: '',
         password: '',
-        file: null,
     });
     const { loading, user } = useSelector((store) => store.auth);
     const dispatch = useDispatch();
@@ -25,33 +24,27 @@ const EmployerSignup = () => {
     const api = useApi();
 
     useEffect(() => {
-        if (user?.role === 'recruiter') navigate('/employer/dashboard', { replace: true });
+        // Already signed in? Finish (or review) the organization setup instead.
+        if (user?.role === 'recruiter') navigate('/employer/profile', { replace: true });
     }, [navigate, user]);
 
     const changeEventHandler = (event) => {
         setInput({ ...input, [event.target.name]: event.target.value });
     };
 
-    const changeFileHandler = (event) => {
-        setInput({ ...input, file: event.target.files?.[0] || null });
-    };
-
     const submitHandler = async (event) => {
         event.preventDefault();
-        const formData = new FormData();
-        formData.append('fullname', input.fullname);
-        formData.append('email', input.email);
-        formData.append('phoneNumber', input.phoneNumber);
-        formData.append('password', input.password);
-        formData.append('role', 'recruiter');
-        if (input.file) formData.append('file', input.file);
 
         try {
             dispatch(setLoading(true));
-            const res = await api.post(`${USER_API_END_POINT}/register`, formData);
+            const res = await api.post(`${USER_API_END_POINT}/register`, {
+                ...input,
+                role: 'recruiter',
+            });
             if (res.data.success) {
                 if (res.data.user) dispatch(setUser(res.data.user));
-                navigate('/employer/dashboard');
+                // Step 2 lives on /employer/profile and is enforced by the route guard.
+                navigate('/employer/profile', { replace: true });
                 toast.success(res.data.message || 'Employer account created.');
             }
         } catch (error) {
@@ -121,16 +114,6 @@ const EmployerSignup = () => {
                                 placeholder="Create a password"
                                 required
                                 className="mt-1"
-                            />
-                        </div>
-                        <div className="sm:col-span-2">
-                            <Label htmlFor="employer-signup-photo">Profile photo</Label>
-                            <Input
-                                id="employer-signup-photo"
-                                type="file"
-                                accept="image/*"
-                                onChange={changeFileHandler}
-                                className="mt-1 cursor-pointer"
                             />
                         </div>
                     </div>

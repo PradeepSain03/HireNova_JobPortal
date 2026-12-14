@@ -172,6 +172,23 @@
       url("./assets/darkHeroBackground.png");
   }
 
+  /* Employer landing hero: bright office photo in light mode, dedicated
+     evening-office artwork in dark mode, each with its own left scrim. */
+  .employer-hero {
+    background-image:
+      linear-gradient(90deg, rgb(0 0 0 / 0.82), rgb(0 0 0 / 0.42) 52%, rgb(0 0 0 / 0) 100%),
+      url("./assets/employer_homePage.png");
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+  }
+
+  .dark .employer-hero {
+    background-image:
+      linear-gradient(90deg, hsl(var(--background) / 0.8), hsl(var(--background) / 0.3) 55%, hsl(var(--background) / 0) 100%),
+      url("./assets/employer_darkHomePage.png");
+  }
+
   /* Phones + tablets (incl. 1024px tablets): shrink the hero instead of zooming it huge.
      Only very large desktops (xl+) keep full-viewport cover. */
   @media (max-width: 1279px) {

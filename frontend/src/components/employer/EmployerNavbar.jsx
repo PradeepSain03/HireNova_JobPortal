@@ -10,17 +10,25 @@ import { USER_API_END_POINT } from '@/utils/constant';
 import { setUser } from '@/redux/authSlice';
 import { cn } from '@/lib/utils';
 import ThemeToggle from '../shared/ThemeToggle';
+import { useEmployerWorkspace } from '@/context/EmployerWorkspaceContext';
 
-const employerLinks = [
+const publicLinks = [
     { to: '/employer', label: 'Home', exact: true },
-    { to: '/employer/dashboard', label: 'Dashboard', authOnly: true },
-    { to: '/employer/companies', label: 'Companies', authOnly: true },
-    { to: '/employer/jobs', label: 'Jobs', authOnly: true },
-    { to: '/employer/post-job', label: 'Post Job' },
+    { to: '/employer/post-job', label: 'Post a Job' },
+];
+
+// Visible once the two-step organization setup is complete.
+const workspaceLinks = [
+    { to: '/employer/dashboard', label: 'Dashboard' },
+    { to: '/employer/companies', label: 'Companies' },
+    { to: '/employer/post-job', label: 'Post a Job' },
+    { to: '/employer/contact', label: 'Get in Touch' },
+    { to: '/employer/profile', label: 'Profile' },
 ];
 
 const EmployerNavbar = ({ transparent = false }) => {
     const { user } = useSelector((store) => store.auth);
+    const { hasCompany } = useEmployerWorkspace();
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const location = useLocation();
@@ -53,7 +61,7 @@ const EmployerNavbar = ({ transparent = false }) => {
         }
     };
 
-    const visibleLinks = employerLinks.filter((link) => user || !link.authOnly);
+    const visibleLinks = !user ? publicLinks : (hasCompany ? workspaceLinks : []);
 
     const renderLinks = (mobile = false) => visibleLinks.map((link) => {
         const active = isActive(link.to, link.exact);

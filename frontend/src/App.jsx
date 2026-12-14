@@ -27,6 +27,8 @@ import EmployerContact from './components/employer/EmployerContact'
 import EmployerJobs from './components/employer/EmployerJobs'
 import EmployerApplicants from './components/employer/EmployerApplicants'
 import EmployerProtectedRoute from './components/employer/EmployerProtectedRoute'
+import EmployerProfile from './components/employer/EmployerProfile'
+import { EmployerWorkspaceProvider } from './components/employer/EmployerWorkspaceProvider'
 
 
 function AppLayout() {
@@ -34,11 +36,11 @@ function AppLayout() {
   const isEmployerRoute = location.pathname === '/employer' || location.pathname.startsWith('/employer/');
 
   return (
-    <>
+    <EmployerWorkspaceProvider>
       <SavedJobsSync />
       <Outlet />
       {!isEmployerRoute && <ProfileCompletionFloatingButton />}
-    </>
+    </EmployerWorkspaceProvider>
   )
 }
 
@@ -86,6 +88,10 @@ const appRouter = createBrowserRouter([
       {
         path: "/employer/signup",
         element: <EmployerSignup />
+      },
+      {
+        path: "/employer/profile",
+        element: <EmployerProtectedRoute skipOnboarding><EmployerProfile /></EmployerProtectedRoute>
       },
       {
         path: "/employer/dashboard",

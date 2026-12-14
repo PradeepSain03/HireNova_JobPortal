@@ -15,6 +15,13 @@ const companySchema = new mongoose.Schema({
     location:{
         type:String 
     },
+    industry:{
+        type:[String],
+        default:[]
+    },
+    employeeCount:{
+        type:String
+    },
     logo:{
         type:String // URL to company logo
     },

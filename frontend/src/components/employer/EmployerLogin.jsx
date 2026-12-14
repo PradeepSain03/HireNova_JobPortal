@@ -92,9 +92,8 @@ const EmployerLogin = () => {
                         </Link>
                     </p>
                     <p className="mt-2 text-sm text-muted-foreground">
-                        Job seeker?{' '}
-                        <Link to="/employer" className="font-medium text-primary hover:underline">
-                            Employer home
+                        <Link to="/login" className="font-medium text-primary hover:underline">
+                            Job seeker?
                         </Link>
                     </p>
                 </form>
