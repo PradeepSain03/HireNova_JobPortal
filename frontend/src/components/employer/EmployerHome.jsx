@@ -98,7 +98,7 @@ const EmployerHome = () => (
                                 asChild
                                 variant="outline"
                                 size="lg"
-                                className="w-full rounded-full border-white bg-transparent text-white hover:!bg-white hover:!text-foreground sm:w-auto"
+                                className="w-full rounded-full border-white bg-transparent text-white hover:!border-white hover:!bg-white hover:!text-neutral-900 sm:w-auto"
                             >
                                 <Link to="/employer/contact">Get in Touch</Link>
                             </Button>
@@ -161,7 +161,7 @@ const EmployerHome = () => (
                         <Button asChild size="lg" className="w-full rounded-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90">
                             <Link to="/employer/signup">Post for Free</Link>
                         </Button>
-                        <Button asChild variant="outline" size="lg" className="w-full rounded-full border-white bg-transparent text-white hover:!bg-white hover:!text-foreground sm:w-auto">
+                        <Button asChild variant="outline" size="lg" className="w-full rounded-full border-white bg-transparent text-white hover:!border-white hover:!bg-white hover:!text-neutral-900 sm:w-auto">
                             <Link to="/employer/contact">Get in Touch</Link>
                         </Button>
                     </div>

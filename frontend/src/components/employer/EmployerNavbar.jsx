@@ -9,12 +9,13 @@ import useApi from '@/hooks/useApi';
 import { USER_API_END_POINT } from '@/utils/constant';
 import { setUser } from '@/redux/authSlice';
 import { cn } from '@/lib/utils';
+import ThemeToggle from '../shared/ThemeToggle';
 
 const employerLinks = [
     { to: '/employer', label: 'Home', exact: true },
-    { to: '/employer/dashboard', label: 'Dashboard' },
-    { to: '/employer/companies', label: 'Companies' },
-    { to: '/employer/jobs', label: 'Jobs' },
+    { to: '/employer/dashboard', label: 'Dashboard', authOnly: true },
+    { to: '/employer/companies', label: 'Companies', authOnly: true },
+    { to: '/employer/jobs', label: 'Jobs', authOnly: true },
     { to: '/employer/post-job', label: 'Post Job' },
 ];
 
@@ -52,7 +53,9 @@ const EmployerNavbar = ({ transparent = false }) => {
         }
     };
 
-    const renderLinks = (mobile = false) => employerLinks.map((link) => {
+    const visibleLinks = employerLinks.filter((link) => user || !link.authOnly);
+
+    const renderLinks = (mobile = false) => visibleLinks.map((link) => {
         const active = isActive(link.to, link.exact);
         return (
             <li key={link.to}>
@@ -85,7 +88,7 @@ const EmployerNavbar = ({ transparent = false }) => {
                 className={cn(
                     buttonVariants({ variant: 'outline', size: 'sm' }),
                     'gap-1.5',
-                    transparent && 'border-white/60 bg-transparent text-white hover:!bg-white hover:!text-foreground',
+                    transparent && 'border-white/60 bg-transparent text-white hover:!border-white hover:!bg-white hover:!text-neutral-900',
                     fullWidth && 'w-full justify-center',
                 )}
             >
@@ -98,7 +101,7 @@ const EmployerNavbar = ({ transparent = false }) => {
                 className={cn(
                     buttonVariants({ variant: 'outline', size: 'sm' }),
                     'gap-1.5',
-                    transparent && 'border-white/60 bg-transparent text-white hover:!bg-white hover:!text-foreground',
+                    transparent && 'border-white/60 bg-transparent text-white hover:!border-white hover:!bg-white hover:!text-neutral-900',
                     fullWidth && 'w-full justify-center',
                 )}
             >
@@ -136,12 +139,12 @@ const EmployerNavbar = ({ transparent = false }) => {
                     </span>
                 </Link>
 
-                <ul className="hidden items-center gap-1 xl:flex">{renderLinks()}</ul>
+                <ul className="hidden items-center gap-1 lg:flex">{renderLinks()}</ul>
 
-                <div className="hidden items-center gap-2 xl:flex">
+                <div className="hidden items-center gap-2 lg:flex">
                     {user ? (
                         <>
-                            <span className="max-w-[10rem] truncate text-sm font-medium text-muted-foreground">
+                            <span className="hidden max-w-[10rem] truncate text-sm font-medium text-muted-foreground xl:inline">
                                 {user.fullname || user.email || 'Employer'}
                             </span>
                             <Button type="button" variant="outline" size="sm" onClick={logoutHandler} className="gap-1.5">
@@ -150,9 +153,15 @@ const EmployerNavbar = ({ transparent = false }) => {
                             </Button>
                         </>
                     ) : renderAuthLinks()}
+                    <ThemeToggle
+                        className={cn(
+                            'ml-1',
+                            transparent && 'border-white/40 bg-black/30 text-white backdrop-blur-sm hover:!border-white/60 hover:!bg-black/50 hover:!text-white',
+                        )}
+                    />
                 </div>
 
-                <div className="flex shrink-0 items-center xl:hidden">
+                <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
                     <button
                         type="button"
                         className={cn(
@@ -168,12 +177,18 @@ const EmployerNavbar = ({ transparent = false }) => {
                     >
                         {mobileOpen ? <X className="h-6 w-6" aria-hidden="true" /> : <Menu className="h-6 w-6" aria-hidden="true" />}
                     </button>
+                    <ThemeToggle
+                        className={cn(
+                            'h-10 w-10',
+                            transparent && 'border-white/40 bg-black/30 text-white backdrop-blur-sm hover:!border-white/60 hover:!bg-black/50 hover:!text-white',
+                        )}
+                    />
                 </div>
             </nav>
 
             {mobileOpen && (
                 <div id="employer-mobile-menu" className={cn(
-                    'border-t px-4 py-4 backdrop-blur-xl xl:hidden',
+                    'border-t px-4 py-4 backdrop-blur-xl lg:hidden',
                     transparent ? 'border-white/10 bg-black/90' : 'border-border bg-background/95',
                 )}>
                     <ul className="flex flex-col gap-1">{renderLinks(true)}</ul>
