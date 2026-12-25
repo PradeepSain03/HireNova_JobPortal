@@ -27,7 +27,7 @@ const workspaceLinks = [
     { to: '/employer/dashboard', label: 'Dashboard' },
     { to: '/employer/post-job', label: 'Post a Job' },
     { to: '/employer/contact', label: 'Get in Touch' },
-    { to: '/employer/profile', label: 'Profile' },
+    
 ];
 
 const EmployerNavbar = ({ transparent = false }) => {
