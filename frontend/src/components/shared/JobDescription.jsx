@@ -13,18 +13,38 @@ import { cn } from "@/lib/utils";
 import { getProfileCompletion } from "@/utils/profileCompletion";
 import {
   ArrowLeft,
+  BadgeCheck,
   Banknote,
+  Briefcase,
   Building2,
   CalendarDays,
   Check,
   Clock,
   ExternalLink,
+  Gift,
   GraduationCap,
+  Loader2,
   MapPin,
+  MessageSquare,
   Users,
 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../ui/dialog";
 
 /* ------------------------------- helpers -------------------------------- */
+
+const getScreeningQuestions = (jobData) =>
+  Array.isArray(jobData?.screeningQuestions)
+    ? jobData.screeningQuestions.filter(
+        (item) => typeof item?.question === "string" && item.question.trim(),
+      )
+    : [];
 
 const normalizeRequirements = (value) => {
   if (Array.isArray(value)) {
@@ -125,6 +145,9 @@ const JobDescription = () => {
   const [isApplying, setIsApplying] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
   const [fetchError, setFetchError] = useState("");
+  const [isApplyDialogOpen, setIsApplyDialogOpen] = useState(false);
+  const [screeningAnswers, setScreeningAnswers] = useState([]);
+  const [screeningErrors, setScreeningErrors] = useState([]);
 
   const params = useParams();
   const jobId = params.id;
@@ -140,27 +163,21 @@ const JobDescription = () => {
   const profileCompletion = getProfileCompletion(user || {});
   const isProfileComplete = profileCompletion.isComplete;
 
-  const applyJobHandler = async () => {
-    if (isApplied || isApplying) return;
-
-    if (!user) {
-      toast.error("Please log in to apply for jobs.");
-      navigate("/login");
-      return;
-    }
-
-    if (!isProfileComplete) {
-      toast.error("Please complete your profile before applying for jobs.");
-      navigate("/profile");
-      return;
-    }
-
+  const submitApplication = async (answers = []) => {
     try {
       setIsApplying(true);
-      const res = await api.get(`${APPLICATION_API_END_POINT}/apply/${jobId}`);
+      const questions = getScreeningQuestions(singleJob);
+      const screeningAnswersPayload = questions.map((question, index) => ({
+        question: question.question,
+        answer: String(answers[index] || "").trim(),
+      }));
+      const res = await api.post(`${APPLICATION_API_END_POINT}/apply/${jobId}`, {
+        screeningAnswers: screeningAnswersPayload,
+      });
 
       if (res.data.success) {
         setIsApplied(true);
+        setIsApplyDialogOpen(false);
         const currentApplications = Array.isArray(singleJob?.applications)
           ? singleJob.applications
           : [];
@@ -176,6 +193,52 @@ const JobDescription = () => {
     } finally {
       setIsApplying(false);
     }
+  };
+
+  const applyJobHandler = () => {
+    if (isApplied || isApplying) return;
+
+    if (!user) {
+      toast.error("Please log in to apply for jobs.");
+      navigate("/login");
+      return;
+    }
+
+    if (!isProfileComplete) {
+      toast.error("Please complete your profile before applying for jobs.");
+      navigate("/profile");
+      return;
+    }
+
+    const questions = getScreeningQuestions(singleJob);
+    if (questions.length === 0) {
+      submitApplication([]);
+      return;
+    }
+
+    setScreeningAnswers(questions.map(() => ""));
+    setScreeningErrors(questions.map(() => ""));
+    setIsApplyDialogOpen(true);
+  };
+
+  const handleScreeningSubmit = (event) => {
+    event.preventDefault();
+    if (isApplying) return;
+
+    const questions = getScreeningQuestions(singleJob);
+    const errors = questions.map((question, index) => {
+      const answer = String(screeningAnswers[index] || "").trim();
+      if (question.required !== false && !answer) return "This question is required.";
+      if (answer.length > 1000) return "Answer must be 1000 characters or fewer.";
+      return "";
+    });
+
+    setScreeningErrors(errors);
+    if (errors.some(Boolean)) {
+      toast.error("Please answer all required screening questions.");
+      return;
+    }
+    submitApplication(screeningAnswers);
   };
 
   useEffect(() => {
@@ -213,6 +276,15 @@ const JobDescription = () => {
 
   const job = singleJob;
   const requirements = normalizeRequirements(job?.requirements);
+  const skills = normalizeRequirements(
+    Array.isArray(job?.skills) && job.skills.length > 0 ? job.skills : job?.requirements,
+  );
+  const perks = normalizeRequirements(job?.perks);
+  const candidatePreferences = normalizeRequirements(job?.candidatePreferences);
+  const screeningQuestions = getScreeningQuestions(job);
+  const opportunityType = job?.opportunityType || "Job";
+  const workMode = job?.workMode || "";
+  const incentive = typeof job?.incentive === "string" ? job.incentive.trim() : "";
   const company = job?.company || {};
   const companyName = company?.name || "Company";
   const jobTitle = job?.title || "Job opportunity";
@@ -327,8 +399,22 @@ const JobDescription = () => {
                     variant="outline"
                     className="rounded-full border-primary/30 bg-primary/10 text-primary"
                   >
+                    {opportunityType}
+                  </Badge>
+                  <Badge
+                    variant="outline"
+                    className="rounded-full border-border bg-muted/50 text-foreground"
+                  >
                     {jobType}
                   </Badge>
+                  {workMode ? (
+                    <Badge
+                      variant="outline"
+                      className="rounded-full border-border bg-background text-muted-foreground"
+                    >
+                      {workMode}
+                    </Badge>
+                  ) : null}
                   {location ? (
                     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                       <MapPin className="h-3.5 w-3.5" />
@@ -476,17 +562,35 @@ const JobDescription = () => {
                     {experience}
                   </p>
                 </div>
-                {requirements.length ? (
+                {skills.length ? (
                   <div>
                     <h3 className="text-sm font-semibold text-foreground">
                       Skills &amp; requirements
                     </h3>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {requirements.map((item, index) => (
+                      {skills.map((item, index) => (
                         <Badge
                           key={`${item}-${index}`}
                           variant="outline"
                           className="rounded-full bg-muted/50 text-foreground"
+                        >
+                          {item}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                {candidatePreferences.length ? (
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground">
+                      Candidate preferences
+                    </h3>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {candidatePreferences.map((item, index) => (
+                        <Badge
+                          key={`${item}-${index}`}
+                          variant="outline"
+                          className="rounded-full border-primary/20 bg-primary/5 text-foreground"
                         >
                           {item}
                         </Badge>
@@ -504,6 +608,93 @@ const JobDescription = () => {
                 </div>
               </div>
             </section>
+
+            {perks.length > 0 || incentive ? (
+              <section aria-labelledby="perks-title">
+                <div className="mb-5 flex items-center gap-3 border-b border-border pb-2">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <Gift className="h-4.5 w-4.5" aria-hidden="true" />
+                  </span>
+                  <h2
+                    id="perks-title"
+                    className="text-xl font-bold text-foreground"
+                  >
+                    Salary, Perks &amp; Benefits
+                  </h2>
+                </div>
+                <div className="space-y-4">
+                  {incentive ? (
+                    <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                        Incentive
+                      </p>
+                      <p className="mt-1 text-sm leading-6 text-foreground">
+                        {incentive}
+                      </p>
+                    </div>
+                  ) : null}
+                  {perks.length ? (
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground">
+                        Perks &amp; benefits
+                      </h3>
+                      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                        {perks.map((perk, index) => (
+                          <div
+                            key={`${perk}-${index}`}
+                            className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+                          >
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-success/10 text-success">
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            </span>
+                            <span className="min-w-0 break-words">{perk}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              </section>
+            ) : null}
+
+            {screeningQuestions.length ? (
+              <section aria-labelledby="screening-questions-title">
+                <div className="mb-5 flex items-center gap-3 border-b border-border pb-2">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <MessageSquare className="h-4.5 w-4.5" aria-hidden="true" />
+                  </span>
+                  <h2
+                    id="screening-questions-title"
+                    className="text-xl font-bold text-foreground"
+                  >
+                    Screening Questions
+                  </h2>
+                </div>
+                <p className="mb-3 text-sm text-muted-foreground">
+                  You&apos;ll answer these quick questions when you apply.
+                </p>
+                <ol className="space-y-2.5">
+                  {screeningQuestions.map((item, index) => (
+                    <li
+                      key={`${item.question}-${index}`}
+                      className="flex items-start gap-3 rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground"
+                    >
+                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                        {index + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 break-words leading-6">
+                        {item.question}
+                        {item.required === false ? (
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            (optional)
+                          </span>
+                        ) : null}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ) : null}
           </div>
 
           {/* Right sidebar */}
@@ -524,6 +715,27 @@ const JobDescription = () => {
                   label="Salary"
                   value={salary}
                 />
+                {incentive ? (
+                  <JobInformationItem
+                    icon={Gift}
+                    label="Incentive"
+                    value={incentive}
+                  />
+                ) : null}
+                {workMode ? (
+                  <JobInformationItem
+                    icon={Briefcase}
+                    label="Work mode"
+                    value={workMode}
+                  />
+                ) : null}
+                {opportunityType ? (
+                  <JobInformationItem
+                    icon={BadgeCheck}
+                    label="Opportunity type"
+                    value={opportunityType}
+                  />
+                ) : null}
                
                 <JobInformationItem
                   icon={Clock}
@@ -578,6 +790,88 @@ const JobDescription = () => {
           </aside>
         </div>
       </div>
+
+      <Dialog
+        open={isApplyDialogOpen}
+        onOpenChange={(open) => {
+          if (!isApplying) setIsApplyDialogOpen(open);
+        }}
+      >
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Screening questions</DialogTitle>
+            <DialogDescription>
+              Answer these quick questions from {companyName} before submitting your application.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleScreeningSubmit} className="space-y-4">
+            {screeningQuestions.map((item, index) => (
+              <div key={`${item.question}-${index}`} className="space-y-1.5">
+                <label
+                  htmlFor={`screening-answer-${index}`}
+                  className="block text-sm font-medium leading-6 text-foreground"
+                >
+                  {index + 1}. {item.question}
+                  {item.required !== false ? (
+                    <span className="ml-1 text-accent" aria-hidden="true">*</span>
+                  ) : (
+                    <span className="ml-1 text-xs font-normal text-muted-foreground">(optional)</span>
+                  )}
+                </label>
+                <textarea
+                  id={`screening-answer-${index}`}
+                  rows={2}
+                  maxLength={1000}
+                  value={screeningAnswers[index] || ""}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setScreeningAnswers((current) =>
+                      current.map((answer, answerIndex) =>
+                        answerIndex === index ? value : answer,
+                      ),
+                    );
+                    setScreeningErrors((current) =>
+                      current.map((error, errorIndex) =>
+                        errorIndex === index ? "" : error,
+                      ),
+                    );
+                  }}
+                  placeholder="Type your answer…"
+                  className={cn(
+                    "w-full resize-y rounded-md border bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    screeningErrors[index] ? "border-destructive" : "border-input",
+                  )}
+                />
+                {screeningErrors[index] ? (
+                  <p className="text-xs font-medium text-destructive">
+                    {screeningErrors[index]}
+                  </p>
+                ) : null}
+              </div>
+            ))}
+            <DialogFooter className="gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsApplyDialogOpen(false)}
+                disabled={isApplying}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isApplying}
+                className="hover:!bg-primary/90"
+              >
+                {isApplying ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : null}
+                {isApplying ? "Submitting…" : "Submit application"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </article>
   );
 };

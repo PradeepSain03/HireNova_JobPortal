@@ -87,8 +87,16 @@ const EmployerJobs = () => {
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <h2 className="text-lg font-semibold">{job.title}</h2>
                                                 <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                                                    {job.opportunityType || 'Job'}
+                                                </span>
+                                                <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-semibold text-accent">
                                                     {job.jobType || 'Job'}
                                                 </span>
+                                                {job.workMode ? (
+                                                    <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                                                        {job.workMode}
+                                                    </span>
+                                                ) : null}
                                             </div>
                                             <p className="mt-1 text-sm font-medium text-muted-foreground">{job.company?.name || 'Company'}</p>
                                             <div className="mt-3 flex flex-wrap gap-4 text-sm text-muted-foreground">

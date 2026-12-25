@@ -94,13 +94,14 @@ const EmployerApplicants = () => {
                     </div>
                 ) : (
                     <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
-                        <table className="w-full min-w-[900px] text-left text-sm">
+                        <table className="w-full min-w-[1100px] text-left text-sm">
                             <thead className="border-b border-border bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
                                 <tr>
                                     <th className="px-4 py-3 font-semibold">Name</th>
                                     <th className="px-4 py-3 font-semibold">Email</th>
                                     <th className="px-4 py-3 font-semibold">Contact</th>
                                     <th className="px-4 py-3 font-semibold">Resume</th>
+                                    <th className="px-4 py-3 font-semibold">Screening answers</th>
                                     <th className="px-4 py-3 font-semibold">Date</th>
                                     <th className="px-4 py-3 font-semibold">Status</th>
                                     <th className="px-4 py-3 text-right font-semibold">Action</th>
@@ -113,6 +114,7 @@ const EmployerApplicants = () => {
                                     const appliedDate = appliedAt ? new Date(appliedAt).toLocaleDateString() : 'Not specified';
                                     const resumeUrl = applicant?.profile?.resume;
                                     const resumeName = applicant?.profile?.resumeOriginalName || 'Resume';
+                                    const screeningAnswers = Array.isArray(item?.screeningAnswers) ? item.screeningAnswers : [];
 
                                     return (
                                         <tr key={item._id} className="align-top">
@@ -125,6 +127,20 @@ const EmployerApplicants = () => {
                                                         {resumeName}
                                                     </Button>
                                                 ) : <span className="text-muted-foreground">NA</span>}
+                                            </td>
+                                            <td className="px-4 py-4">
+                                                {screeningAnswers.length > 0 ? (
+                                                    <ul className="space-y-2">
+                                                        {screeningAnswers.map((entry, answerIndex) => (
+                                                            <li key={`${entry.question}-${answerIndex}`} className="max-w-xs">
+                                                                <p className="text-xs font-medium text-muted-foreground">{entry.question}</p>
+                                                                <p className="mt-0.5 whitespace-pre-line text-sm text-foreground">{entry.answer}</p>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                ) : (
+                                                    <span className="text-muted-foreground">—</span>
+                                                )}
                                             </td>
                                             <td className="px-4 py-4 text-muted-foreground">{appliedDate}</td>
                                             <td className="px-4 py-4">

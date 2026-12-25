@@ -1,26 +1,147 @@
-import { Job } from "../models/job.model.js";
+import {
+    Job,
+    OPPORTUNITY_TYPES,
+    WORK_MODES,
+    MAX_SCREENING_QUESTIONS,
+    DEFAULT_SCREENING_QUESTION,
+} from "../models/job.model.js";
+
+const MAX_LIST_ITEMS = 30;
+const MAX_LIST_ITEM_LENGTH = 80;
+const MAX_DESCRIPTION_LENGTH = 5000;
+const MAX_SCREENING_QUESTION_LENGTH = 200;
+
+const toStringArray = (value, { maxItems = MAX_LIST_ITEMS, maxLength = MAX_LIST_ITEM_LENGTH } = {}) => {
+    let rawItems = [];
+    if (Array.isArray(value)) rawItems = value;
+    else if (typeof value === "string") rawItems = value.split(/[,\n]/);
+    else return [];
+
+    const seen = new Set();
+    const output = [];
+    for (const item of rawItems) {
+        if (typeof item !== "string" && typeof item !== "number") continue;
+        const cleaned = String(item).trim().replace(/\s+/g, " ").slice(0, maxLength);
+        if (!cleaned) continue;
+        const key = cleaned.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        output.push(cleaned);
+        if (output.length >= maxItems) break;
+    }
+    return output;
+};
+
+const normalizeOption = (value, allowed, fallback) => {
+    const raw = typeof value === "string" ? value.trim().toLowerCase() : "";
+    if (!raw) return fallback;
+    return allowed.find((option) => option.toLowerCase() === raw) || null;
+};
+
+const parseScreeningQuestions = (value) => {
+    if (value === undefined || value === null) {
+        return { questions: [{ question: DEFAULT_SCREENING_QUESTION, required: true }] };
+    }
+
+    const list = Array.isArray(value) ? value : [];
+    const seen = new Set();
+    const questions = [];
+
+    for (const item of list) {
+        const questionSource = typeof item === "string" ? item : item?.question;
+        if (typeof questionSource !== "string") continue;
+        const question = questionSource.trim().replace(/\s+/g, " ").slice(0, MAX_SCREENING_QUESTION_LENGTH);
+        if (!question) continue;
+        const key = question.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        questions.push({
+            question,
+            required: typeof item === "object" && item !== null ? item.required !== false : true,
+        });
+    }
+
+    if (questions.length > MAX_SCREENING_QUESTIONS) {
+        return { error: `You can add up to ${MAX_SCREENING_QUESTIONS} screening questions.` };
+    }
+
+    if (questions.length === 0) {
+        questions.push({ question: DEFAULT_SCREENING_QUESTION, required: true });
+    }
+
+    return { questions };
+};
 
 // admin post krega job
 export const postJob = async (req, res) => {
     try {
-        const { title, description, requirements, salary, location, jobType, experience, position, companyId } = req.body;
+        const {
+            title, description, requirements, skills, salary, location, jobType,
+            experience, position, companyId, opportunityType, workMode,
+            incentive, perks, candidatePreferences, screeningQuestions,
+        } = req.body;
         const userId = req.id;
 
-        if (!title || !description || !requirements || !salary || !location || !jobType || !experience || !position || !companyId) {
+        const cleanTitle = typeof title === "string" ? title.trim().slice(0, 150) : "";
+        const cleanDescription = typeof description === "string" ? description.trim().slice(0, MAX_DESCRIPTION_LENGTH) : "";
+        const cleanLocation = typeof location === "string" ? location.trim().slice(0, 150) : "";
+        const cleanJobType = typeof jobType === "string" ? jobType.trim().slice(0, 100) : "";
+        const skillList = toStringArray(skills !== undefined && skills !== null ? skills : requirements);
+        const normalizedOpportunityType = normalizeOption(opportunityType, OPPORTUNITY_TYPES, "Job");
+        const normalizedWorkMode = normalizeOption(workMode, WORK_MODES, "In Office");
+        const numericSalary = Number(salary);
+        const numericExperience = Number(experience);
+        const numericPosition = Number(position);
+
+        if (!cleanTitle || !cleanDescription || skillList.length === 0 || !cleanLocation || !cleanJobType || !companyId) {
             return res.status(400).json({
-                message: "Somethin is missing.",
+                message: "Something is missing. Please fill all required fields.",
                 success: false
-            })
-        };
+            });
+        }
+        if (normalizedOpportunityType === null) {
+            return res.status(400).json({
+                message: `Opportunity type must be one of: ${OPPORTUNITY_TYPES.join(", ")}.`,
+                success: false
+            });
+        }
+        if (normalizedWorkMode === null) {
+            return res.status(400).json({
+                message: `Work mode must be one of: ${WORK_MODES.join(", ")}.`,
+                success: false
+            });
+        }
+        if (!Number.isFinite(numericSalary) || numericSalary < 0) {
+            return res.status(400).json({ message: "Please provide a valid CTC.", success: false });
+        }
+        if (!Number.isFinite(numericExperience) || numericExperience < 0) {
+            return res.status(400).json({ message: "Please provide valid minimum experience.", success: false });
+        }
+        if (!Number.isInteger(numericPosition) || numericPosition < 1) {
+            return res.status(400).json({ message: "Number of openings must be at least 1.", success: false });
+        }
+
+        const parsedQuestions = parseScreeningQuestions(screeningQuestions);
+        if (parsedQuestions.error) {
+            return res.status(400).json({ message: parsedQuestions.error, success: false });
+        }
+
         const job = await Job.create({
-            title,
-            description,
-            requirements: requirements.split(","),
-            salary: Number(salary),
-            location,
-            jobType,
-            experienceLevel: experience,
-            position,
+            title: cleanTitle,
+            description: cleanDescription,
+            requirements: skillList,
+            skills: skillList,
+            salary: numericSalary,
+            incentive: typeof incentive === "string" ? incentive.trim().slice(0, 200) : "",
+            perks: toStringArray(perks),
+            candidatePreferences: toStringArray(candidatePreferences, { maxItems: 15, maxLength: 100 }),
+            location: cleanLocation,
+            jobType: cleanJobType,
+            opportunityType: normalizedOpportunityType,
+            workMode: normalizedWorkMode,
+            experienceLevel: numericExperience,
+            position: numericPosition,
+            screeningQuestions: parsedQuestions.questions,
             company: companyId,
             created_by: userId
         });
@@ -31,6 +152,10 @@ export const postJob = async (req, res) => {
         });
     } catch (error) {
         console.log(error);
+        return res.status(500).json({
+            message: "Failed to create job.",
+            success: false
+        });
     }
 }
 /* ------------------------------- helpers -------------------------------- */
@@ -329,9 +454,8 @@ export const getAdminJobs = async (req, res) => {
     try {
         const adminId = req.id;
         const jobs = await Job.find({ created_by: adminId }).populate({
-            path:'company',
-            createdAt:-1
-        });
+            path: 'company',
+        }).sort({ createdAt: -1 });
         if (!jobs) {
             return res.status(404).json({
                 message: "Jobs not found.",

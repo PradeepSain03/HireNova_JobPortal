@@ -1,5 +1,10 @@
 import mongoose from "mongoose";
 
+export const OPPORTUNITY_TYPES = ["Job", "Internship", "Freelance"];
+export const WORK_MODES = ["In Office", "Hybrid", "Remote"];
+export const MAX_SCREENING_QUESTIONS = 5;
+export const DEFAULT_SCREENING_QUESTION = "What is your availability to join?";
+
 const jobSchema = new mongoose.Schema({
     title: {
         type: String,
@@ -12,10 +17,23 @@ const jobSchema = new mongoose.Schema({
     requirements: [{
         type: String
     }],
+    skills: [{
+        type: String
+    }],
     salary: {
         type: Number,
         required: true
     },
+    incentive: {
+        type: String,
+        default: ""
+    },
+    perks: [{
+        type: String
+    }],
+    candidatePreferences: [{
+        type: String
+    }],
     experienceLevel:{
         type:Number,
         required:true,
@@ -28,10 +46,30 @@ const jobSchema = new mongoose.Schema({
         type: String,
         required: true
     },
+    opportunityType: {
+        type: String,
+        enum: OPPORTUNITY_TYPES,
+        default: "Job"
+    },
+    workMode: {
+        type: String,
+        enum: WORK_MODES,
+        default: "In Office"
+    },
     position: {
         type: Number,
         required: true
     },
+    screeningQuestions: [{
+        question: {
+            type: String,
+            required: true
+        },
+        required: {
+            type: Boolean,
+            default: true
+        }
+    }],
     company: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Company',

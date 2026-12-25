@@ -93,7 +93,13 @@ const Job = ({ job }) => {
             {/* badges */}
             <div className='flex flex-wrap items-center gap-2 mt-4'>
                 <Badge className='rounded-full border-transparent bg-primary/10 font-semibold text-primary hover:bg-primary/10' variant="ghost">{job?.position} Positions</Badge>
+                {job?.opportunityType && job.opportunityType !== 'Job' ? (
+                    <Badge className='rounded-full border-transparent bg-info/10 font-semibold text-info hover:bg-info/10' variant="ghost">{job.opportunityType}</Badge>
+                ) : null}
                 <Badge className='rounded-full border-transparent bg-accent/10 font-semibold text-accent hover:bg-accent/10' variant="ghost">{job?.jobType}</Badge>
+                {job?.workMode ? (
+                    <Badge className='rounded-full border-transparent bg-muted font-semibold text-muted-foreground hover:bg-muted' variant="ghost">{job.workMode}</Badge>
+                ) : null}
                 <Badge className='rounded-full border-transparent bg-secondary/10 font-semibold text-secondary hover:bg-secondary/10' variant="ghost">{salaryInLakh}LPA</Badge>
             </div>
 
@@ -133,6 +139,8 @@ Job.propTypes = {
         description: PropTypes.string,
         position: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
         jobType: PropTypes.string,
+        opportunityType: PropTypes.string,
+        workMode: PropTypes.string,
         company: PropTypes.shape({
             logo: PropTypes.string,
             name: PropTypes.string,

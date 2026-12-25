@@ -51,10 +51,41 @@ export const applyJob = async (req, res) => {
                 success: false
             })
         }
+
+        // Validate screening question answers against the job's questions.
+        const rawAnswers = Array.isArray(req.body?.screeningAnswers) ? req.body.screeningAnswers : [];
+        const answerMap = new Map();
+        for (const item of rawAnswers) {
+            if (!item || typeof item !== "object") continue;
+            const questionKey = typeof item.question === "string" ? item.question.trim().toLowerCase() : "";
+            if (!questionKey || answerMap.has(questionKey)) continue;
+            const rawAnswer = typeof item.answer === "string"
+                ? item.answer
+                : (typeof item.answer === "number" ? String(item.answer) : "");
+            answerMap.set(questionKey, rawAnswer.trim().slice(0, 1000));
+        }
+
+        const jobQuestions = Array.isArray(job.screeningQuestions) ? job.screeningQuestions : [];
+        const screeningAnswers = [];
+        for (const questionItem of jobQuestions) {
+            const question = typeof questionItem?.question === "string" ? questionItem.question.trim() : "";
+            if (!question) continue;
+            const answer = answerMap.get(question.toLowerCase()) || "";
+            if (questionItem.required !== false && !answer) {
+                return res.status(400).json({
+                    message: `Please answer the screening question: "${question}"`,
+                    success: false,
+                    missingQuestion: question
+                });
+            }
+            if (answer) screeningAnswers.push({ question, answer });
+        }
+
         // create a new application
         const newApplication = await Application.create({
-            job:jobId,
-            applicant:userId,
+            job: jobId,
+            applicant: userId,
+            screeningAnswers,
         });
 
         job.applications.push(newApplication._id);
@@ -111,6 +142,7 @@ export const getApplicants = async (req,res) => {
         };
         return res.status(200).json({
             job, 
+            success:true,
             succees:true
         });
     } catch (error) {
