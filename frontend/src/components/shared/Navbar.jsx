@@ -10,6 +10,7 @@ import {
     LogIn,
     LogOut,
     Menu,
+    Settings,
     User2,
     UserPlus,
     X,
@@ -22,6 +23,7 @@ import { setUser } from '@/redux/authSlice'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import ThemeToggle from './ThemeToggle'
+import { useEmployerWorkspace } from '@/context/EmployerWorkspaceContext'
 
 /* ------------------------------- nav data ------------------------------- */
 
@@ -31,7 +33,6 @@ const studentLinks = [
 ]
 
 const recruiterLinks = [
-    { to: '/employer/companies', label: 'Companies' },
     { to: '/employer/jobs', label: 'Jobs' },
 ]
 
@@ -62,6 +63,7 @@ const Navbar = () => {
     const [userMenuOpen, setUserMenuOpen] = useState(false);
     const [scrolled, setScrolled] = useState(false);
     const api = useApi();
+    const { company } = useEmployerWorkspace();
 
     const isRecruiter = user?.role === 'recruiter';
     const isStudent = user?.role === 'student';
@@ -72,7 +74,9 @@ const Navbar = () => {
         : baseLinks;
     const displayName = user?.fullname || 'Account';
     const roleLabel = isRecruiter ? 'Recruiter' : 'Job seeker';
-    const profilePhoto = user?.profile?.profilePhoto;
+    const profilePhoto = isRecruiter
+        ? (company?.logo || user?.profile?.profilePhoto)
+        : user?.profile?.profilePhoto;
 
     /* ------------------------------ logout ------------------------------ */
 
@@ -258,9 +262,15 @@ const Navbar = () => {
                         </Link>
                     )}
                     {isRecruiter && (
-                        <Link to="/admin/companies" onClick={closeUserMenu} className={menuItemClass}>
+                        <Link to="/employer/dashboard" onClick={closeUserMenu} className={menuItemClass}>
                             <LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden="true" />
                             Dashboard
+                        </Link>
+                    )}
+                    {isRecruiter && (
+                        <Link to="/employer/profile" onClick={closeUserMenu} className={menuItemClass}>
+                            <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            Manage account
                         </Link>
                     )}
                     <button
@@ -372,9 +382,15 @@ const Navbar = () => {
                                     </Link>
                                 )}
                                 {isRecruiter && (
-                                    <Link to="/admin/companies" onClick={closeMobile} className={menuItemClass}>
+                                    <Link to="/employer/dashboard" onClick={closeMobile} className={menuItemClass}>
                                         <LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden="true" />
                                         Dashboard
+                                    </Link>
+                                )}
+                                {isRecruiter && (
+                                    <Link to="/employer/profile" onClick={closeMobile} className={menuItemClass}>
+                                        <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                        Manage account
                                     </Link>
                                 )}
                                 <button

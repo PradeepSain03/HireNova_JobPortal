@@ -1,4 +1,4 @@
-import React from "react";
+import PropTypes from "prop-types";
 import { Building2, MapPin } from "lucide-react";
 import { Badge } from "./badge";
 import { useNavigate } from "react-router-dom";
@@ -17,6 +17,26 @@ const LatestJobCards = ({ item, to, imageRight = false }) => {
   console.log("company", location);
   const title = item?.title;
   const description = item?.description;
+  const isInternship = item?.opportunityType === "Internship";
+  const isFreelance = item?.opportunityType === "Freelance";
+  const numericSalary = Number(item?.salary);
+  const salaryLabel = Number.isFinite(numericSalary) ? +(numericSalary / 100000).toFixed(2) : item?.salary;
+  const numericStipend = Number(item?.stipend);
+  const numericBudget = Number(item?.freelanceBudget);
+  const budgetUnit = item?.freelanceBudgetUnit === "Hour"
+    ? "hr"
+    : item?.freelanceBudgetUnit === "Day"
+      ? "day"
+      : "wk";
+  const payBadge = isInternship
+    ? (item?.stipendType === "Paid" && Number.isFinite(numericStipend) && numericStipend > 0
+        ? `₹${Math.round(numericStipend).toLocaleString("en-IN")}/mo`
+        : "Unpaid")
+    : isFreelance
+      ? (Number.isFinite(numericBudget) && numericBudget > 0
+          ? `₹${Math.round(numericBudget).toLocaleString("en-IN")}/${budgetUnit}`
+          : "Budget N/A")
+      : `${salaryLabel}LPA`;
 
   const target =
     to === undefined ? (title && item?._id ? `/description/${item._id}` : null) : to;
@@ -73,15 +93,49 @@ const LatestJobCards = ({ item, to, imageRight = false }) => {
       </div>
 
       {/* job badges (companies don't have these fields) */}
-      {item?.position ? (
+      {item?.position || item?.title ? (
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-          <Badge className="border-transparent bg-info/10 font-semibold text-info" variant="ghost">{item.position} Positions</Badge>
-          {/* <Badge className="border-transparent bg-accent/10 font-semibold text-accent" variant="ghost">{item?.jobType}</Badge> */}
-          <Badge className="border-transparent bg-secondary/10 font-semibold text-secondary" variant="ghost">{item?.salary}LPA</Badge>
+          {item?.position ? (
+            <Badge className="border-transparent bg-info/10 font-semibold text-info" variant="ghost">{item.position} Positions</Badge>
+          ) : null}
+          {item?.opportunityType && item.opportunityType !== "Job" ? (
+            <Badge className="border-transparent bg-primary/10 font-semibold text-primary" variant="ghost">{item.opportunityType}</Badge>
+          ) : null}
+          {item?.workMode ? (
+            <Badge className="border-transparent bg-muted font-semibold text-muted-foreground" variant="ghost">{item.workMode}</Badge>
+          ) : null}
+          {item?.salary !== undefined || isInternship || isFreelance ? (
+            <Badge className="border-transparent bg-secondary/10 font-semibold text-secondary" variant="ghost">{payBadge}</Badge>
+          ) : null}
         </div>
       ) : null}
     </div>
   );
+};
+
+LatestJobCards.propTypes = {
+  item: PropTypes.shape({
+    _id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    name: PropTypes.string,
+    logo: PropTypes.string,
+    location: PropTypes.string,
+    title: PropTypes.string,
+    description: PropTypes.string,
+    opportunityType: PropTypes.string,
+    workMode: PropTypes.string,
+    stipendType: PropTypes.string,
+    stipend: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    freelanceBudget: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    freelanceBudgetUnit: PropTypes.string,
+    salary: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    position: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    company: PropTypes.shape({
+      name: PropTypes.string,
+      logo: PropTypes.string,
+    }),
+  }).isRequired,
+  to: PropTypes.string,
+  imageRight: PropTypes.bool,
 };
 
 export default LatestJobCards;

@@ -72,50 +72,93 @@ const parseScreeningQuestions = (value) => {
     return { questions };
 };
 
+const INTERNSHIP_JOB_TYPES = ["Full Time", "Part Time"];
+const INTERNSHIP_START_TYPES = ["Immediately", "Later"];
+const STIPEND_TYPES = ["Paid", "Unpaid"];
+
+const normalizeJobType = (value = "") => {
+    const raw = typeof value === "string" ? value.trim() : "";
+    const key = raw.toLowerCase().replace(/[\s-]+/g, "");
+    if (key === "fulltime") return "Full Time";
+    if (key === "parttime") return "Part Time";
+    if (key === "contract") return "Contract";
+    return raw.slice(0, 100);
+};
+
+const normalizeCompletionUnit = (value = "") => {
+    const raw = typeof value === "string" ? value.trim().toLowerCase() : "";
+    if (["h", "hr", "hrs", "hour", "hours"].includes(raw)) return "Hours";
+    if (["d", "day", "days"].includes(raw)) return "Days";
+    if (["w", "wk", "wks", "week", "weeks"].includes(raw)) return "Weeks";
+    return null;
+};
+
+const normalizeBudgetUnit = (value = "") => {
+    const raw = typeof value === "string" ? value.trim().toLowerCase() : "";
+    if (["h", "hr", "hrs", "hour", "hours", "per hour"].includes(raw)) return "Hour";
+    if (["d", "day", "days", "per day"].includes(raw)) return "Day";
+    if (["w", "wk", "wks", "week", "weeks", "per week"].includes(raw)) return "Week";
+    return null;
+};
+
+const parseStartWindow = (startType, startFrom, startTo) => {
+    const normalizedStartType = normalizeOption(startType, INTERNSHIP_START_TYPES, "Immediately");
+    if (normalizedStartType === null) {
+        return { error: `Start date type must be one of: ${INTERNSHIP_START_TYPES.join(", ")}.` };
+    }
+    if (normalizedStartType === "Immediately") {
+        return { startType: "Immediately", startFrom: null, startTo: null };
+    }
+    const from = startFrom ? new Date(startFrom) : null;
+    const to = startTo ? new Date(startTo) : null;
+    if (!from || Number.isNaN(from.getTime()) || !to || Number.isNaN(to.getTime())) {
+        return { error: "Please select a valid start date range (from and to dates)." };
+    }
+    if (from.getTime() > to.getTime()) {
+        return { error: "Start date 'from' must be before or equal to 'to'." };
+    }
+    return { startType: "Later", startFrom: from, startTo: to };
+};
+
 // admin post krega job
 export const postJob = async (req, res) => {
     try {
         const {
-            title, description, requirements, skills, salary, location, jobType,
-            experience, position, companyId, opportunityType, workMode,
+            title, description, responsibilities, requirements, skills, salary, location,
+            jobType, experience, position, companyId, opportunityType, workMode,
             incentive, perks, candidatePreferences, screeningQuestions,
+            internshipStartType, internshipStartFrom, internshipStartTo,
+            internshipDuration, stipendType, stipend,
+            freelanceCategory, scopeOfWork, completionTime, completionTimeUnit,
+            freelanceBudget, freelanceBudgetUnit,
         } = req.body;
         const userId = req.id;
 
-        const cleanTitle = typeof title === "string" ? title.trim().slice(0, 150) : "";
-        const cleanDescription = typeof description === "string" ? description.trim().slice(0, MAX_DESCRIPTION_LENGTH) : "";
-        const cleanLocation = typeof location === "string" ? location.trim().slice(0, 150) : "";
-        const cleanJobType = typeof jobType === "string" ? jobType.trim().slice(0, 100) : "";
-        const skillList = toStringArray(skills !== undefined && skills !== null ? skills : requirements);
         const normalizedOpportunityType = normalizeOption(opportunityType, OPPORTUNITY_TYPES, "Job");
-        const normalizedWorkMode = normalizeOption(workMode, WORK_MODES, "In Office");
-        const numericSalary = Number(salary);
-        const numericExperience = Number(experience);
-        const numericPosition = Number(position);
-
-        if (!cleanTitle || !cleanDescription || skillList.length === 0 || !cleanLocation || !cleanJobType || !companyId) {
-            return res.status(400).json({
-                message: "Something is missing. Please fill all required fields.",
-                success: false
-            });
-        }
         if (normalizedOpportunityType === null) {
             return res.status(400).json({
                 message: `Opportunity type must be one of: ${OPPORTUNITY_TYPES.join(", ")}.`,
                 success: false
             });
         }
+        const normalizedWorkMode = normalizeOption(workMode, WORK_MODES, "In Office");
         if (normalizedWorkMode === null) {
             return res.status(400).json({
                 message: `Work mode must be one of: ${WORK_MODES.join(", ")}.`,
                 success: false
             });
         }
-        if (!Number.isFinite(numericSalary) || numericSalary < 0) {
-            return res.status(400).json({ message: "Please provide a valid CTC.", success: false });
-        }
-        if (!Number.isFinite(numericExperience) || numericExperience < 0) {
-            return res.status(400).json({ message: "Please provide valid minimum experience.", success: false });
+
+        const cleanTitle = typeof title === "string" ? title.trim().slice(0, 150) : "";
+        const cleanLocation = typeof location === "string" ? location.trim().slice(0, 150) : "";
+        const skillList = toStringArray(skills !== undefined && skills !== null ? skills : requirements);
+        const numericPosition = Number(position);
+
+        if (!cleanTitle || skillList.length === 0 || !cleanLocation || !companyId) {
+            return res.status(400).json({
+                message: "Something is missing. Please fill all required fields.",
+                success: false
+            });
         }
         if (!Number.isInteger(numericPosition) || numericPosition < 1) {
             return res.status(400).json({ message: "Number of openings must be at least 1.", success: false });
@@ -126,27 +169,177 @@ export const postJob = async (req, res) => {
             return res.status(400).json({ message: parsedQuestions.error, success: false });
         }
 
-        const job = await Job.create({
+        const baseJob = {
             title: cleanTitle,
-            description: cleanDescription,
             requirements: skillList,
             skills: skillList,
-            salary: numericSalary,
             incentive: typeof incentive === "string" ? incentive.trim().slice(0, 200) : "",
             perks: toStringArray(perks),
             candidatePreferences: toStringArray(candidatePreferences, { maxItems: 15, maxLength: 100 }),
             location: cleanLocation,
-            jobType: cleanJobType,
             opportunityType: normalizedOpportunityType,
             workMode: normalizedWorkMode,
-            experienceLevel: numericExperience,
             position: numericPosition,
             screeningQuestions: parsedQuestions.questions,
             company: companyId,
-            created_by: userId
-        });
+            created_by: userId,
+        };
+
+        let jobPayload;
+
+        if (normalizedOpportunityType === "Internship") {
+            const cleanResponsibilitiesSource = typeof responsibilities === "string" && responsibilities.trim()
+                ? responsibilities
+                : description;
+            const cleanResponsibilities = typeof cleanResponsibilitiesSource === "string"
+                ? cleanResponsibilitiesSource.trim().slice(0, MAX_DESCRIPTION_LENGTH)
+                : "";
+            if (!cleanResponsibilities) {
+                return res.status(400).json({ message: "Please add the intern's responsibilities.", success: false });
+            }
+
+            const normalizedInternshipType = normalizeJobType(jobType);
+            if (!INTERNSHIP_JOB_TYPES.includes(normalizedInternshipType)) {
+                return res.status(400).json({
+                    message: `Internship type must be one of: ${INTERNSHIP_JOB_TYPES.join(", ")}.`,
+                    success: false
+                });
+            }
+
+            const parsedStart = parseStartWindow(internshipStartType, internshipStartFrom, internshipStartTo);
+            if (parsedStart.error) {
+                return res.status(400).json({ message: parsedStart.error, success: false });
+            }
+
+            const numericDuration = Number(internshipDuration);
+            if (!Number.isInteger(numericDuration) || numericDuration < 1 || numericDuration > 6) {
+                return res.status(400).json({ message: "Internship duration must be between 1 and 6 months.", success: false });
+            }
+
+            const normalizedStipendType = normalizeOption(stipendType, STIPEND_TYPES, "Unpaid");
+            if (normalizedStipendType === null) {
+                return res.status(400).json({
+                    message: `Stipend type must be one of: ${STIPEND_TYPES.join(", ")}.`,
+                    success: false
+                });
+            }
+
+            let numericStipend = 0;
+            if (normalizedStipendType === "Paid") {
+                numericStipend = Number(stipend);
+                if (!Number.isFinite(numericStipend) || numericStipend <= 0) {
+                    return res.status(400).json({ message: "Please enter a valid fixed monthly stipend.", success: false });
+                }
+                numericStipend = Math.round(numericStipend);
+            }
+
+            jobPayload = {
+                ...baseJob,
+                description: cleanResponsibilities,
+                responsibilities: cleanResponsibilities,
+                jobType: normalizedInternshipType,
+                experienceLevel: 0,
+                salary: numericStipend * 12,
+                internshipStartType: parsedStart.startType,
+                internshipStartFrom: parsedStart.startFrom,
+                internshipStartTo: parsedStart.startTo,
+                internshipDuration: numericDuration,
+                stipendType: normalizedStipendType,
+                stipend: numericStipend,
+            };
+        } else if (normalizedOpportunityType === "Freelance") {
+            const cleanScopeSource = typeof scopeOfWork === "string" && scopeOfWork.trim() ? scopeOfWork : description;
+            const cleanScope = typeof cleanScopeSource === "string"
+                ? cleanScopeSource.trim().slice(0, MAX_DESCRIPTION_LENGTH)
+                : "";
+            if (!cleanScope) {
+                return res.status(400).json({ message: "Please add the scope of work.", success: false });
+            }
+
+            const cleanCategory = typeof freelanceCategory === "string" ? freelanceCategory.trim().slice(0, 100) : "";
+            if (!cleanCategory) {
+                return res.status(400).json({ message: "Please select or enter a freelance job category.", success: false });
+            }
+
+            const numericCompletionTime = Number(completionTime);
+            if (!Number.isFinite(numericCompletionTime) || numericCompletionTime <= 0) {
+                return res.status(400).json({ message: "Please enter a valid job completion time.", success: false });
+            }
+            const normalizedCompletionUnit = normalizeCompletionUnit(completionTimeUnit);
+            if (!normalizedCompletionUnit) {
+                return res.status(400).json({ message: "Completion time unit must be Hours, Days or Weeks.", success: false });
+            }
+
+            const numericBudget = Number(freelanceBudget);
+            if (!Number.isFinite(numericBudget) || numericBudget <= 0) {
+                return res.status(400).json({ message: "Please enter a valid freelance job budget.", success: false });
+            }
+            const normalizedBudgetUnit = normalizeBudgetUnit(freelanceBudgetUnit);
+            if (!normalizedBudgetUnit) {
+                return res.status(400).json({ message: "Budget unit must be per Hour, Day or Week.", success: false });
+            }
+
+            const parsedStart = parseStartWindow(internshipStartType, internshipStartFrom, internshipStartTo);
+            if (parsedStart.error) {
+                return res.status(400).json({ message: parsedStart.error, success: false });
+            }
+
+            jobPayload = {
+                ...baseJob,
+                description: cleanScope,
+                scopeOfWork: cleanScope,
+                responsibilities: "",
+                freelanceCategory: cleanCategory,
+                completionTime: Math.round(numericCompletionTime * 100) / 100,
+                completionTimeUnit: normalizedCompletionUnit,
+                freelanceBudget: Math.round(numericBudget * 100) / 100,
+                freelanceBudgetUnit: normalizedBudgetUnit,
+                jobType: "Contract",
+                experienceLevel: 0,
+                salary: 0,
+                internshipStartType: parsedStart.startType,
+                internshipStartFrom: parsedStart.startFrom,
+                internshipStartTo: parsedStart.startTo,
+                stipend: 0,
+            };
+        } else {
+            const cleanDescription = typeof description === "string" ? description.trim().slice(0, MAX_DESCRIPTION_LENGTH) : "";
+            if (!cleanDescription) {
+                return res.status(400).json({ message: "Please add the job description.", success: false });
+            }
+            const numericSalary = Number(salary);
+            if (!Number.isFinite(numericSalary) || numericSalary < 0) {
+                return res.status(400).json({ message: "Please provide a valid CTC.", success: false });
+            }
+            const numericExperience = Number(experience);
+            if (!Number.isFinite(numericExperience) || numericExperience < 0) {
+                return res.status(400).json({ message: "Please provide valid minimum experience.", success: false });
+            }
+
+            const normalizedJobType = normalizeJobType(jobType);
+            if (!normalizedJobType) {
+                return res.status(400).json({ message: "Please select a job type.", success: false });
+            }
+
+            jobPayload = {
+                ...baseJob,
+                description: cleanDescription,
+                responsibilities: "",
+                salary: numericSalary,
+                jobType: normalizedJobType,
+                experienceLevel: numericExperience,
+                stipend: 0,
+            };
+        }
+
+        const job = await Job.create(jobPayload);
+        const successMessage = normalizedOpportunityType === "Internship"
+            ? "New internship posted successfully."
+            : normalizedOpportunityType === "Freelance"
+                ? "New freelance job posted successfully."
+                : "New job created successfully.";
         return res.status(201).json({
-            message: "New job created successfully.",
+            message: successMessage,
             job,
             success: true
         });
@@ -244,7 +437,7 @@ const buildJobQuery = (filters = {}) => {
         queryFilters.title ??
         "";
     const profiles = asTrimmedStringArray(profileSource);
-    const searchableFields = ["title", "description", "requirements", "location", "jobType"];
+    const searchableFields = ["title", "description", "requirements", "skills", "location", "jobType", "freelanceCategory"];
 
     const profileConditions = profiles.map((profile) => {
         const profileWords = profile.split(/\s+/).filter(Boolean);

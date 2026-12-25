@@ -283,15 +283,56 @@ const JobDescription = () => {
   const candidatePreferences = normalizeRequirements(job?.candidatePreferences);
   const screeningQuestions = getScreeningQuestions(job);
   const opportunityType = job?.opportunityType || "Job";
+  const isInternship = opportunityType === "Internship";
+  const isFreelance = opportunityType === "Freelance";
+  const isProjectBased = isInternship || isFreelance;
   const workMode = job?.workMode || "";
   const incentive = typeof job?.incentive === "string" ? job.incentive.trim() : "";
+  const stipendNumber = Number(job?.stipend);
+  const internshipDuration = Number(job?.internshipDuration);
+  const internshipDurationLabel = Number.isFinite(internshipDuration) && internshipDuration > 0
+    ? `${internshipDuration} ${internshipDuration === 1 ? "month" : "months"}`
+    : "Not specified";
+  const internshipStartLabel = isProjectBased
+    ? (job?.internshipStartType === "Later" && (job?.internshipStartFrom || job?.internshipStartTo)
+        ? `${formatDate(job?.internshipStartFrom)} – ${formatDate(job?.internshipStartTo)}`
+        : "Immediately (within 30 days)")
+    : "";
+  const completionTimeNumber = Number(job?.completionTime);
+  const completionTimeUnit = typeof job?.completionTimeUnit === "string" ? job.completionTimeUnit : "";
+  const completionTimeLabel = Number.isFinite(completionTimeNumber) && completionTimeNumber > 0 && completionTimeUnit
+    ? `${completionTimeNumber} ${completionTimeUnit.toLowerCase()}`
+    : "Not specified";
+  const budgetNumber = Number(job?.freelanceBudget);
+  const budgetUnit = typeof job?.freelanceBudgetUnit === "string" ? job.freelanceBudgetUnit : "";
+  const budgetUnitWord = budgetUnit === "Hour" ? "hour" : budgetUnit === "Day" ? "day" : budgetUnit === "Week" ? "week" : "";
+  const freelanceBudgetLabel = Number.isFinite(budgetNumber) && budgetNumber > 0 && budgetUnitWord
+    ? `₹${Math.round(budgetNumber).toLocaleString("en-IN")} / ${budgetUnitWord}`
+    : "Not specified";
+  const freelanceCategory = typeof job?.freelanceCategory === "string" ? job.freelanceCategory.trim() : "";
+  const scopeOfWork = typeof job?.scopeOfWork === "string" ? job.scopeOfWork.trim() : "";
+  const salaryLabel = isInternship
+    ? (job?.stipendType === "Paid" && Number.isFinite(stipendNumber) && stipendNumber > 0
+        ? `₹${Math.round(stipendNumber).toLocaleString("en-IN")} / month`
+        : "Unpaid")
+    : formatSalary(job?.salary);
+  const primaryDescription = isInternship
+    ? (job?.responsibilities || job?.description)
+    : isFreelance
+      ? (scopeOfWork || job?.description)
+      : job?.description;
+  const descriptionHeading = isInternship
+    ? "Intern's Responsibilities"
+    : isFreelance
+      ? "Scope of Work"
+      : "Job Description";
   const company = job?.company || {};
   const companyName = company?.name || "Company";
   const jobTitle = job?.title || "Job opportunity";
   const jobType = job?.jobType || "Not specified";
   const location = job?.location || company?.location || "";
   const experience = formatExperience(job?.experienceLevel);
-  const salary = formatSalary(job?.salary);
+  const salary = salaryLabel;
   const safeCompanyWebsite = safeWebsite(company?.website);
   const mapLocation = location || company?.location || "";
   const mapsUrl = mapLocation
@@ -471,21 +512,27 @@ const JobDescription = () => {
                   id="job-description-title"
                   className="text-xl font-bold text-foreground"
                 >
-                  Job Description
+                  {descriptionHeading}
                 </h2>
               </div>
-              {job?.description ? (
+              {primaryDescription ? (
                 <p className="whitespace-pre-line text-sm leading-7 text-muted-foreground sm:text-base">
-                  {job.description}
+                  {primaryDescription}
                 </p>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  No job description was provided.
+                  {isInternship
+                    ? "No responsibilities were listed for this internship."
+                    : isFreelance
+                      ? "No scope of work was provided."
+                      : "No job description was provided."}
                 </p>
               )}
             </section>
 
-            <section aria-labelledby="responsibilities-title">
+            {!isProjectBased ? (
+              <>
+                <section aria-labelledby="responsibilities-title">
               <div className="mb-5 flex items-center gap-3 border-b border-border pb-2">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
                   <Check className="h-4.5 w-4.5" aria-hidden="true" />
@@ -541,6 +588,8 @@ const JobDescription = () => {
                 </p>
               )}
             </section>
+              </>
+            ) : null}
             <section aria-labelledby="background-skills-title">
               <div className="mb-5 flex items-center gap-3 border-b border-border pb-2">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -550,22 +599,74 @@ const JobDescription = () => {
                   id="background-skills-title"
                   className="text-xl font-bold text-foreground"
                 >
-                  Background, Skills &amp; Experience
+                  {isInternship
+                    ? "Internship Skills & Details"
+                    : isFreelance
+                      ? "Freelance Project Skills & Details"
+                      : "Background, Skills & Experience"}
                 </h2>
               </div>
               <div className="space-y-4">
-                <div>
-                  <h3 className="text-sm font-semibold text-foreground">
-                    Experience required
-                  </h3>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    {experience}
-                  </p>
-                </div>
+                {isInternship ? (
+                  <>
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground">
+                        Internship duration
+                      </h3>
+                      <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                        {internshipDurationLabel}
+                      </p>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground">
+                        Start date
+                      </h3>
+                      <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                        {internshipStartLabel}
+                      </p>
+                    </div>
+                  </>
+                ) : isFreelance ? (
+                  <>
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground">
+                        Freelance job category
+                      </h3>
+                      <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                        {freelanceCategory || "Not specified"}
+                      </p>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground">
+                        Job completion time
+                      </h3>
+                      <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                        {completionTimeLabel}
+                      </p>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground">
+                        Job start date
+                      </h3>
+                      <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                        {internshipStartLabel}
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground">
+                      Experience required
+                    </h3>
+                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                      {experience}
+                    </p>
+                  </div>
+                )}
                 {skills.length ? (
                   <div>
                     <h3 className="text-sm font-semibold text-foreground">
-                      Skills &amp; requirements
+                      {isProjectBased ? "Skills required" : "Skills & requirements"}
                     </h3>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {skills.map((item, index) => (
@@ -619,7 +720,7 @@ const JobDescription = () => {
                     id="perks-title"
                     className="text-xl font-bold text-foreground"
                   >
-                    Salary, Perks &amp; Benefits
+                    {isInternship ? "Stipend, Perks & Benefits" : "Salary, Perks & Benefits"}
                   </h2>
                 </div>
                 <div className="space-y-4">
@@ -710,17 +811,66 @@ const JobDescription = () => {
                 Job Information
               </h2>
               <div className="space-y-3">
-                <JobInformationItem
-                  icon={Banknote}
-                  label="Salary"
-                  value={salary}
-                />
+                {isInternship ? (
+                  <JobInformationItem
+                    icon={Banknote}
+                    label="Stipend"
+                    value={salary}
+                  />
+                ) : null}
+                {isFreelance ? (
+                  <JobInformationItem
+                    icon={Banknote}
+                    label="Budget"
+                    value={freelanceBudgetLabel}
+                  />
+                ) : null}
+                {!isProjectBased ? (
+                  <JobInformationItem
+                    icon={Banknote}
+                    label="Salary"
+                    value={salary}
+                  />
+                ) : null}
                 {incentive ? (
                   <JobInformationItem
                     icon={Gift}
                     label="Incentive"
                     value={incentive}
                   />
+                ) : null}
+                {isInternship ? (
+                  <>
+                    <JobInformationItem
+                      icon={CalendarDays}
+                      label="Duration"
+                      value={internshipDurationLabel}
+                    />
+                    <JobInformationItem
+                      icon={CalendarDays}
+                      label="Start date"
+                      value={internshipStartLabel}
+                    />
+                  </>
+                ) : null}
+                {isFreelance ? (
+                  <>
+                    <JobInformationItem
+                      icon={BadgeCheck}
+                      label="Category"
+                      value={freelanceCategory || "Not specified"}
+                    />
+                    <JobInformationItem
+                      icon={Clock}
+                      label="Completion time"
+                      value={completionTimeLabel}
+                    />
+                    <JobInformationItem
+                      icon={CalendarDays}
+                      label="Start date"
+                      value={internshipStartLabel}
+                    />
+                  </>
                 ) : null}
                 {workMode ? (
                   <JobInformationItem
@@ -736,12 +886,13 @@ const JobDescription = () => {
                     value={opportunityType}
                   />
                 ) : null}
-               
-                <JobInformationItem
-                  icon={Clock}
-                  label="Experience"
-                  value={experience}
-                />
+                {!isProjectBased ? (
+                  <JobInformationItem
+                    icon={Clock}
+                    label="Experience"
+                    value={experience}
+                  />
+                ) : null}
                 <JobInformationItem
                   icon={Users}
                   label="Openings"

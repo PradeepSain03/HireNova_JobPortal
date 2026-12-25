@@ -6,6 +6,7 @@ import {
     Briefcase,
     Building,
     Building2,
+    CalendarDays,
     Check,
     Clock,
     Gift,
@@ -46,6 +47,31 @@ const OPPORTUNITY_TYPES = [
 ];
 
 const JOB_TYPES = ['Full Time', 'Part Time', 'Contract'];
+const INTERNSHIP_JOB_TYPES = ['Part Time', 'Full Time'];
+const INTERNSHIP_START_TYPES = ['Immediately', 'Later'];
+const INTERNSHIP_DURATIONS = ['1', '2', '3', '4', '5', '6'];
+const STIPEND_TYPES = ['Paid', 'Unpaid'];
+
+const FREELANCE_CATEGORIES = [
+    'Web Development',
+    'Mobile App Development',
+    'UI/UX Design',
+    'Graphic Design',
+    'Content Writing',
+    'Digital Marketing',
+    'Video Editing',
+    'Data Analytics',
+    'SEO',
+    'Consulting',
+];
+
+const COMPLETION_TIME_UNITS = ['Hours', 'Days', 'Weeks'];
+
+const BUDGET_UNITS = [
+    { value: 'Hour', label: 'Per hour' },
+    { value: 'Day', label: 'Per day' },
+    { value: 'Week', label: 'Per week' },
+];
 
 const WORK_MODES = [
     { value: 'In Office', icon: Building2, caption: 'Work from office' },
@@ -90,6 +116,26 @@ const PERK_OPTIONS = [
     'Free meals',
 ];
 
+const INTERNSHIP_PERK_OPTIONS = [
+    'Certificate',
+    'Flexible hours',
+    'Letter of recommendation',
+    '5 days a week',
+    'Free snacks & beverages',
+    'Pre-placement offer',
+    'Mentorship',
+    'Learning materials',
+];
+
+const todayIsoDate = () => new Date().toISOString().split('T')[0];
+
+const formatShortDate = (value) => {
+    if (!value) return '';
+    const date = new Date(`${value}T00:00:00`);
+    if (Number.isNaN(date.getTime())) return value;
+    return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
 const emptyJob = {
     opportunityType: 'Job',
     title: '',
@@ -102,6 +148,21 @@ const emptyJob = {
     salaryLpa: '',
     incentive: '',
     description: '',
+    // Internship-specific fields
+    responsibilities: '',
+    internshipStartType: 'Immediately',
+    internshipStartFrom: '',
+    internshipStartTo: '',
+    internshipDuration: '3',
+    stipendType: 'Paid',
+    stipend: '',
+    // Freelance-specific fields
+    freelanceCategory: '',
+    scopeOfWork: '',
+    completionTime: '',
+    completionTimeUnit: 'Days',
+    freelanceBudget: '',
+    freelanceBudgetUnit: 'Hour',
     skills: [],
     candidatePreferences: [],
     perks: [],
@@ -177,6 +238,25 @@ const EmployerPostJob = () => {
         setField(name, value);
     };
 
+    const isInternship = input.opportunityType === 'Internship';
+    const isFreelance = input.opportunityType === 'Freelance';
+
+    const selectOpportunityType = (value) => {
+        setInput((current) => {
+            let nextJobType = current.jobType;
+            if (value === 'Internship' && !INTERNSHIP_JOB_TYPES.includes(nextJobType)) {
+                nextJobType = 'Full Time';
+            }
+            if (value === 'Freelance') {
+                nextJobType = 'Contract';
+            }
+            if (value === 'Job' && !JOB_TYPES.includes(nextJobType)) {
+                nextJobType = 'Full Time';
+            }
+            return { ...current, opportunityType: value, jobType: nextJobType };
+        });
+    };
+
     const updateQuestion = (index, patch) => {
         setInput((current) => ({
             ...current,
@@ -208,20 +288,76 @@ const EmployerPostJob = () => {
 
     const validateForm = () => {
         if (!input.companyId) return 'Please select a company.';
-        if (input.title.trim().length < 2) return 'Please enter a job title.';
-        if (!input.location.trim()) return 'Please add the job location (or "Remote").';
-        if (input.skills.length === 0) return 'Please add at least one required skill.';
-        if (input.description.trim().length < 10) return 'Please add a job description (at least 10 characters).';
-        const experience = Number(input.experience);
-        if (input.experience === '' || !Number.isFinite(experience) || experience < 0) {
-            return 'Please enter valid minimum experience (0 for freshers).';
+        if (input.title.trim().length < 2) {
+            if (isFreelance) return 'Please enter a freelance job title.';
+            return isInternship ? 'Please enter an internship profile.' : 'Please enter a job title.';
         }
+        if (!input.location.trim()) return 'Please add the location (or "Remote").';
+        if (input.skills.length === 0) return 'Please add at least one required skill.';
         const openings = Number(input.position);
         if (!Number.isInteger(openings) || openings < 1) return 'Number of openings must be at least 1.';
-        const ctc = Number(input.salaryLpa);
-        if (input.salaryLpa === '' || !Number.isFinite(ctc) || ctc <= 0) return 'Please enter a valid CTC in LPA.';
-        if (!JOB_TYPES.includes(input.jobType)) return 'Please select a job type.';
         if (!WORK_MODES.some((mode) => mode.value === input.workMode)) return 'Please select a work mode.';
+
+        if (isInternship || isFreelance) {
+            if (!INTERNSHIP_START_TYPES.includes(input.internshipStartType)) {
+                return 'Please select when the work starts.';
+            }
+            if (input.internshipStartType === 'Later') {
+                if (!input.internshipStartFrom || !input.internshipStartTo) {
+                    return 'Please select both the from and to dates for the start window.';
+                }
+                if (new Date(input.internshipStartFrom) > new Date(input.internshipStartTo)) {
+                    return "Start date 'from' must be before or equal to 'to'.";
+                }
+            }
+        }
+
+        if (isInternship) {
+            if (!INTERNSHIP_JOB_TYPES.includes(input.jobType)) return 'Please select an internship type.';
+            if (input.responsibilities.trim().length < 10) {
+                return "Please add the intern's responsibilities (at least 10 characters).";
+            }
+            const duration = Number(input.internshipDuration);
+            if (!Number.isInteger(duration) || duration < 1 || duration > 6) {
+                return 'Internship duration must be between 1 and 6 months.';
+            }
+            if (!STIPEND_TYPES.includes(input.stipendType)) return 'Please choose paid or unpaid.';
+            if (input.stipendType === 'Paid') {
+                const stipend = Number(input.stipend);
+                if (input.stipend === '' || !Number.isFinite(stipend) || stipend <= 0) {
+                    return 'Please enter a valid fixed monthly stipend.';
+                }
+            }
+        } else if (isFreelance) {
+            if (input.freelanceCategory.trim().length < 2) return 'Please select or enter a freelance job category.';
+            if (input.scopeOfWork.trim().length < 10) {
+                return 'Please add the scope of work (at least 10 characters).';
+            }
+            const completion = Number(input.completionTime);
+            if (input.completionTime === '' || !Number.isFinite(completion) || completion <= 0) {
+                return 'Please enter a valid job completion time.';
+            }
+            if (!COMPLETION_TIME_UNITS.includes(input.completionTimeUnit)) {
+                return 'Please select a completion time unit (hours, days or weeks).';
+            }
+            const budget = Number(input.freelanceBudget);
+            if (input.freelanceBudget === '' || !Number.isFinite(budget) || budget <= 0) {
+                return 'Please enter a valid freelance job budget.';
+            }
+            if (!BUDGET_UNITS.some((unit) => unit.value === input.freelanceBudgetUnit)) {
+                return 'Please select a budget unit (per hour, day or week).';
+            }
+        } else {
+            if (input.description.trim().length < 10) return 'Please add a job description (at least 10 characters).';
+            const experience = Number(input.experience);
+            if (input.experience === '' || !Number.isFinite(experience) || experience < 0) {
+                return 'Please enter valid minimum experience (0 for freshers).';
+            }
+            const ctc = Number(input.salaryLpa);
+            if (input.salaryLpa === '' || !Number.isFinite(ctc) || ctc <= 0) return 'Please enter a valid CTC in LPA.';
+            if (!JOB_TYPES.includes(input.jobType)) return 'Please select a job type.';
+        }
+
         if (input.screeningQuestions.length > MAX_SCREENING_QUESTIONS) {
             return `You can add up to ${MAX_SCREENING_QUESTIONS} screening questions.`;
         }
@@ -243,21 +379,17 @@ const EmployerPostJob = () => {
 
         try {
             setLoading(true);
-            const annualCtc = Math.round(Number(input.salaryLpa) * 100000);
             const payload = {
                 title: input.title.trim(),
                 companyId: input.companyId,
                 location: input.location.trim(),
-                description: input.description.trim(),
                 skills: input.skills,
                 requirements: input.skills.join(','),
                 candidatePreferences: input.candidatePreferences,
-                experience: Number(input.experience),
                 position: Number(input.position),
                 jobType: input.jobType,
                 opportunityType: input.opportunityType,
                 workMode: input.workMode,
-                salary: annualCtc,
                 incentive: input.incentive.trim(),
                 perks: input.perks,
                 screeningQuestions: input.screeningQuestions.map((item) => ({
@@ -265,9 +397,44 @@ const EmployerPostJob = () => {
                     required: Boolean(item.required),
                 })),
             };
+
+            if (isInternship) {
+                const stipendAmount = input.stipendType === 'Paid' ? Math.round(Number(input.stipend)) : 0;
+                payload.responsibilities = input.responsibilities.trim();
+                payload.description = input.responsibilities.trim();
+                payload.experience = 0;
+                payload.salary = stipendAmount * 12;
+                payload.internshipStartType = input.internshipStartType;
+                payload.internshipStartFrom = input.internshipStartType === 'Later' ? input.internshipStartFrom : null;
+                payload.internshipStartTo = input.internshipStartType === 'Later' ? input.internshipStartTo : null;
+                payload.internshipDuration = Number(input.internshipDuration);
+                payload.stipendType = input.stipendType;
+                payload.stipend = stipendAmount;
+            } else if (isFreelance) {
+                payload.jobType = 'Contract';
+                payload.description = input.scopeOfWork.trim();
+                payload.scopeOfWork = input.scopeOfWork.trim();
+                payload.freelanceCategory = input.freelanceCategory.trim();
+                payload.completionTime = Number(input.completionTime);
+                payload.completionTimeUnit = input.completionTimeUnit;
+                payload.freelanceBudget = Number(input.freelanceBudget);
+                payload.freelanceBudgetUnit = input.freelanceBudgetUnit;
+                payload.experience = 0;
+                payload.salary = 0;
+                payload.incentive = '';
+                payload.perks = [];
+                payload.internshipStartType = input.internshipStartType;
+                payload.internshipStartFrom = input.internshipStartType === 'Later' ? input.internshipStartFrom : null;
+                payload.internshipStartTo = input.internshipStartType === 'Later' ? input.internshipStartTo : null;
+            } else {
+                payload.description = input.description.trim();
+                payload.salary = Math.round(Number(input.salaryLpa) * 100000);
+                payload.experience = Number(input.experience);
+            }
+
             const res = await api.post(`${JOB_API_END_POINT}/post`, payload);
             if (res.data.success) {
-                toast.success(res.data.message || 'Job posted.');
+                toast.success(res.data.message || (isInternship ? 'Internship posted.' : isFreelance ? 'Freelance job posted.' : 'Job posted.'));
                 navigate('/employer/jobs');
             } else {
                 toast.error(res.data.message || 'Failed to post job');
@@ -289,6 +456,25 @@ const EmployerPostJob = () => {
     const WorkModeIcon = selectedWorkMode?.icon;
     const previewExperience = Number(input.experience);
     const questionsCount = input.screeningQuestions.filter((item) => item.question.trim()).length;
+    const stipendNumber = Number(input.stipend);
+    const hasValidStipend = input.stipend !== '' && Number.isFinite(stipendNumber) && stipendNumber > 0;
+    const completionNumber = Number(input.completionTime);
+    const hasValidCompletion = input.completionTime !== '' && Number.isFinite(completionNumber) && completionNumber > 0;
+    const completionUnitLower = input.completionTimeUnit.toLowerCase();
+    const completionLabel = hasValidCompletion
+        ? `${completionNumber} ${completionNumber === 1 ? completionUnitLower.replace(/s$/, '') : completionUnitLower}`
+        : 'Not set';
+    const freelanceBudgetNumber = Number(input.freelanceBudget);
+    const hasValidFreelanceBudget = input.freelanceBudget !== '' && Number.isFinite(freelanceBudgetNumber) && freelanceBudgetNumber > 0;
+    const budgetUnitWord = input.freelanceBudgetUnit === 'Hour' ? 'hour' : input.freelanceBudgetUnit === 'Day' ? 'day' : 'week';
+    const budgetPreviewLabel = hasValidFreelanceBudget
+        ? `₹${Math.round(freelanceBudgetNumber).toLocaleString('en-IN')} / ${budgetUnitWord}`
+        : 'Not set';
+    const startWindowLabel = input.internshipStartType === 'Immediately'
+        ? 'Immediately (within 30 days)'
+        : (input.internshipStartFrom || input.internshipStartTo
+            ? `${formatShortDate(input.internshipStartFrom) || 'From'} – ${formatShortDate(input.internshipStartTo) || 'To'}`
+            : 'Later');
 
     return (
         <div className="min-h-screen bg-background text-foreground">
@@ -321,7 +507,7 @@ const EmployerPostJob = () => {
                                                 type="button"
                                                 role="radio"
                                                 aria-checked={active}
-                                                onClick={() => setField('opportunityType', option.value)}
+                                                onClick={() => selectOpportunityType(option.value)}
                                                 className={cn(
                                                     'no-btn-hover flex items-start gap-3 rounded-xl border p-4 text-left transition-all',
                                                     active
@@ -350,21 +536,31 @@ const EmployerPostJob = () => {
                                 </div>
                             </FormSection>
 
-                            {/* 2. Job details */}
+                            {/* 2. Job / Internship / Freelance details */}
                             <FormSection
                                 icon={Briefcase}
-                                title="Job details"
-                                description="Core information candidates see on the job post."
+                                title={isInternship ? 'Internship details' : isFreelance ? 'Freelance job details' : 'Job details'}
+                                description={isInternship
+                                    ? 'Tell candidates about the internship profile, type, duration and start date.'
+                                    : isFreelance
+                                        ? 'Describe the freelance project, required skills and start date.'
+                                        : 'Core information candidates see on the job post.'}
                             >
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <div>
-                                        <Label htmlFor="employer-job-title">Job title<RequiredMark /></Label>
+                                        <Label htmlFor="employer-job-title">
+                                            {isInternship ? 'Internship profile' : 'Job title'}<RequiredMark />
+                                        </Label>
                                         <Input
                                             id="employer-job-title"
                                             name="title"
                                             value={input.title}
                                             onChange={changeEventHandler}
-                                            placeholder="e.g. Frontend Developer"
+                                            placeholder={isInternship
+                                                ? 'e.g. Web Development Intern'
+                                                : isFreelance
+                                                    ? 'e.g. Landing page designer'
+                                                    : 'e.g. Frontend Developer'}
                                             maxLength={150}
                                             className="mt-1.5"
                                         />
@@ -398,21 +594,76 @@ const EmployerPostJob = () => {
                                             className="mt-1.5"
                                         />
                                     </div>
-                                    <div>
-                                        <Label htmlFor="employer-job-experience">Minimum experience (years)<RequiredMark /></Label>
-                                        <Input
-                                            id="employer-job-experience"
-                                            type="number"
-                                            name="experience"
-                                            value={input.experience}
-                                            onChange={changeEventHandler}
-                                            min="0"
-                                            max="50"
-                                            step="1"
-                                            placeholder="0 for freshers"
-                                            className="mt-1.5"
-                                        />
-                                    </div>
+
+                                    {isInternship ? (
+                                        <div>
+                                            <Label id="employer-job-type-label">Internship type<RequiredMark /></Label>
+                                            <div
+                                                className="mt-1.5 flex flex-wrap gap-2"
+                                                role="radiogroup"
+                                                aria-labelledby="employer-job-type-label"
+                                            >
+                                                {INTERNSHIP_JOB_TYPES.map((type) => {
+                                                    const active = input.jobType === type;
+                                                    return (
+                                                        <button
+                                                            key={type}
+                                                            type="button"
+                                                            role="radio"
+                                                            aria-checked={active}
+                                                            onClick={() => setField('jobType', type)}
+                                                            className={cn(
+                                                                'no-btn-hover rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
+                                                                active
+                                                                    ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                                                                    : 'border-border bg-background text-muted-foreground hover:!border-primary/50 hover:!text-primary',
+                                                            )}
+                                                        >
+                                                            {type}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    ) : isFreelance ? (
+                                        <div>
+                                            <Label htmlFor="employer-freelance-category">Freelance job category<RequiredMark /></Label>
+                                            <Input
+                                                id="employer-freelance-category"
+                                                name="freelanceCategory"
+                                                list="employer-freelance-category-options"
+                                                value={input.freelanceCategory}
+                                                onChange={changeEventHandler}
+                                                placeholder="e.g. Web Development"
+                                                maxLength={100}
+                                                className="mt-1.5"
+                                            />
+                                            <datalist id="employer-freelance-category-options">
+                                                {FREELANCE_CATEGORIES.map((category) => (
+                                                    <option key={category} value={category} />
+                                                ))}
+                                            </datalist>
+                                            <p className="mt-1.5 text-xs text-muted-foreground">
+                                                Pick a suggestion or type your own.
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <div>
+                                            <Label htmlFor="employer-job-experience">Minimum experience (years)<RequiredMark /></Label>
+                                            <Input
+                                                id="employer-job-experience"
+                                                type="number"
+                                                name="experience"
+                                                value={input.experience}
+                                                onChange={changeEventHandler}
+                                                min="0"
+                                                max="50"
+                                                step="1"
+                                                placeholder="0 for freshers"
+                                                className="mt-1.5"
+                                            />
+                                        </div>
+                                    )}
 
                                     <div>
                                         <Label htmlFor="employer-job-positions">Number of openings<RequiredMark /></Label>
@@ -428,35 +679,55 @@ const EmployerPostJob = () => {
                                         />
                                     </div>
 
-                                    <div>
-                                        <Label id="employer-job-type-label">Job type<RequiredMark /></Label>
-                                        <div
-                                            className="mt-1.5 flex flex-wrap gap-2"
-                                            role="radiogroup"
-                                            aria-labelledby="employer-job-type-label"
-                                        >
-                                            {JOB_TYPES.map((type) => {
-                                                const active = input.jobType === type;
-                                                return (
-                                                    <button
-                                                        key={type}
-                                                        type="button"
-                                                        role="radio"
-                                                        aria-checked={active}
-                                                        onClick={() => setField('jobType', type)}
-                                                        className={cn(
-                                                            'no-btn-hover rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
-                                                            active
-                                                                ? 'border-primary bg-primary text-primary-foreground shadow-sm'
-                                                                : 'border-border bg-background text-muted-foreground hover:!border-primary/50 hover:!text-primary',
-                                                        )}
-                                                    >
-                                                        {type}
-                                                    </button>
-                                                );
-                                            })}
+                                    {isInternship ? (
+                                        <div>
+                                            <Label htmlFor="employer-internship-duration">Internship duration<RequiredMark /></Label>
+                                            <select
+                                                id="employer-internship-duration"
+                                                name="internshipDuration"
+                                                value={input.internshipDuration}
+                                                onChange={changeEventHandler}
+                                                className="mt-1.5 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                            >
+                                                {INTERNSHIP_DURATIONS.map((months) => (
+                                                    <option key={months} value={months}>
+                                                        {months} {months === '1' ? 'month' : 'months'}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <p className="mt-1.5 text-xs text-muted-foreground">Choose between 1 and 6 months.</p>
                                         </div>
-                                    </div>
+                                    ) : isFreelance ? null : (
+                                        <div>
+                                            <Label id="employer-job-type-label">Job type<RequiredMark /></Label>
+                                            <div
+                                                className="mt-1.5 flex flex-wrap gap-2"
+                                                role="radiogroup"
+                                                aria-labelledby="employer-job-type-label"
+                                            >
+                                                {JOB_TYPES.map((type) => {
+                                                    const active = input.jobType === type;
+                                                    return (
+                                                        <button
+                                                            key={type}
+                                                            type="button"
+                                                            role="radio"
+                                                            aria-checked={active}
+                                                            onClick={() => setField('jobType', type)}
+                                                            className={cn(
+                                                                'no-btn-hover rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
+                                                                active
+                                                                    ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                                                                    : 'border-border bg-background text-muted-foreground hover:!border-primary/50 hover:!text-primary',
+                                                            )}
+                                                        >
+                                                            {type}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    )}
 
                                     <div className="sm:col-span-2">
                                         <Label id="employer-work-mode-label">Work mode<RequiredMark /></Label>
@@ -493,6 +764,81 @@ const EmployerPostJob = () => {
                                         </div>
                                     </div>
 
+                                    {isInternship || isFreelance ? (
+                                        <div className="sm:col-span-2 space-y-3">
+                                            <div>
+                                                <Label id="employer-internship-start-label">
+                                                    {isFreelance ? 'Job start date' : 'Internship start date'}<RequiredMark />
+                                                </Label>
+                                                <div
+                                                    className="mt-1.5 grid gap-2 sm:grid-cols-2"
+                                                    role="radiogroup"
+                                                    aria-labelledby="employer-internship-start-label"
+                                                >
+                                                    {[
+                                                        { value: 'Immediately', label: 'Immediately', caption: 'Within 30 days' },
+                                                        { value: 'Later', label: 'Later', caption: 'Choose a start window' },
+                                                    ].map((option) => {
+                                                        const active = input.internshipStartType === option.value;
+                                                        return (
+                                                            <button
+                                                                key={option.value}
+                                                                type="button"
+                                                                role="radio"
+                                                                aria-checked={active}
+                                                                onClick={() => setField('internshipStartType', option.value)}
+                                                                className={cn(
+                                                                    'no-btn-hover flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition-all',
+                                                                    active
+                                                                        ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary/30'
+                                                                        : 'border-border bg-background text-muted-foreground hover:!border-primary/40 hover:!text-foreground',
+                                                                )}
+                                                            >
+                                                                <span className="min-w-0">
+                                                                    <span className="block text-sm font-semibold">{option.label}</span>
+                                                                    <span className="block text-[11px] text-muted-foreground">{option.caption}</span>
+                                                                </span>
+                                                                {active ? <Check className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+
+                                            {input.internshipStartType === 'Later' ? (
+                                                <div className="grid gap-3 rounded-xl border border-border bg-background p-3 sm:grid-cols-2">
+                                                    <div>
+                                                        <Label htmlFor="employer-internship-start-from">From date<RequiredMark /></Label>
+                                                        <Input
+                                                            id="employer-internship-start-from"
+                                                            type="date"
+                                                            name="internshipStartFrom"
+                                                            value={input.internshipStartFrom}
+                                                            min={todayIsoDate()}
+                                                            onChange={changeEventHandler}
+                                                            className="mt-1.5"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <Label htmlFor="employer-internship-start-to">To date<RequiredMark /></Label>
+                                                        <Input
+                                                            id="employer-internship-start-to"
+                                                            type="date"
+                                                            name="internshipStartTo"
+                                                            value={input.internshipStartTo}
+                                                            min={input.internshipStartFrom || todayIsoDate()}
+                                                            onChange={changeEventHandler}
+                                                            className="mt-1.5"
+                                                        />
+                                                    </div>
+                                                    <p className="text-xs text-muted-foreground sm:col-span-2">
+                                                        Candidates can start anytime between these two dates.
+                                                    </p>
+                                                </div>
+                                            ) : null}
+                                        </div>
+                                    ) : null}
+
                                     <div className="sm:col-span-2">
                                         <Label htmlFor="employer-job-skills">Skills required<RequiredMark /></Label>
                                         <div className="mt-1.5">
@@ -508,24 +854,64 @@ const EmployerPostJob = () => {
                                         </div>
                                     </div>
 
-                                    <div className="sm:col-span-2">
-                                        <div className="flex items-center justify-between gap-3">
-                                            <Label htmlFor="employer-job-description">Job description<RequiredMark /></Label>
-                                            <span className="text-[11px] font-medium text-muted-foreground">
-                                                {input.description.length}/5000
-                                            </span>
+                                    {isInternship ? (
+                                        <div className="sm:col-span-2">
+                                            <div className="flex items-center justify-between gap-3">
+                                                <Label htmlFor="employer-job-responsibilities">Intern&apos;s responsibilities<RequiredMark /></Label>
+                                                <span className="text-[11px] font-medium text-muted-foreground">
+                                                    {input.responsibilities.length}/5000
+                                                </span>
+                                            </div>
+                                            <textarea
+                                                id="employer-job-responsibilities"
+                                                name="responsibilities"
+                                                value={input.responsibilities}
+                                                onChange={changeEventHandler}
+                                                rows={6}
+                                                maxLength={5000}
+                                                className="mt-1.5 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                placeholder="Describe what the intern will work on, learn, and be responsible for."
+                                            />
                                         </div>
-                                        <textarea
-                                            id="employer-job-description"
-                                            name="description"
-                                            value={input.description}
-                                            onChange={changeEventHandler}
-                                            rows={6}
-                                            maxLength={5000}
-                                            className="mt-1.5 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                            placeholder="Describe the role, day-to-day responsibilities, team, and what success looks like."
-                                        />
-                                    </div>
+                                    ) : isFreelance ? (
+                                        <div className="sm:col-span-2">
+                                            <div className="flex items-center justify-between gap-3">
+                                                <Label htmlFor="employer-job-scope">Scope of work<RequiredMark /></Label>
+                                                <span className="text-[11px] font-medium text-muted-foreground">
+                                                    {input.scopeOfWork.length}/5000
+                                                </span>
+                                            </div>
+                                            <textarea
+                                                id="employer-job-scope"
+                                                name="scopeOfWork"
+                                                value={input.scopeOfWork}
+                                                onChange={changeEventHandler}
+                                                rows={6}
+                                                maxLength={5000}
+                                                className="mt-1.5 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                placeholder="Describe the deliverables, tasks, milestones and expected outcome of the project."
+                                            />
+                                        </div>
+                                    ) : (
+                                        <div className="sm:col-span-2">
+                                            <div className="flex items-center justify-between gap-3">
+                                                <Label htmlFor="employer-job-description">Job description<RequiredMark /></Label>
+                                                <span className="text-[11px] font-medium text-muted-foreground">
+                                                    {input.description.length}/5000
+                                                </span>
+                                            </div>
+                                            <textarea
+                                                id="employer-job-description"
+                                                name="description"
+                                                value={input.description}
+                                                onChange={changeEventHandler}
+                                                rows={6}
+                                                maxLength={5000}
+                                                className="mt-1.5 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                placeholder="Describe the role, day-to-day responsibilities, team, and what success looks like."
+                                            />
+                                        </div>
+                                    )}
 
                                     <div className="sm:col-span-2">
                                         <Label htmlFor="employer-job-preferences">Additional candidate preferences</Label>
@@ -544,32 +930,188 @@ const EmployerPostJob = () => {
                                 </div>
                             </FormSection>
 
-                            {/* 3. Salary and perks */}
+                            {/* 3. Salary / Stipend / Budget and perks */}
                             <FormSection
                                 icon={Gift}
-                                title="Salary & perks"
-                                description="Be transparent about pay and benefits to attract better applicants."
+                                title={isFreelance ? 'Freelance budget & timeline' : isInternship ? 'Stipend & perks' : 'Salary & perks'}
+                                description={isFreelance
+                                    ? 'Set how long the project will take and the budget you are offering.'
+                                    : isInternship
+                                        ? 'Choose paid or unpaid, add an incentive, and highlight what interns gain.'
+                                        : 'Be transparent about pay and benefits to attract better applicants.'}
                             >
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    <div>
-                                        <Label htmlFor="employer-job-salary">CTC (in LPA)<RequiredMark /></Label>
-                                        <div className="relative mt-1.5">
-                                            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">₹</span>
-                                            <Input
-                                                id="employer-job-salary"
-                                                type="number"
-                                                name="salaryLpa"
-                                                value={input.salaryLpa}
-                                                onChange={changeEventHandler}
-                                                min="0.1"
-                                                step="0.1"
-                                                placeholder="e.g. 6"
-                                                className="pl-7 pr-14"
-                                            />
-                                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">LPA</span>
+                                {isFreelance ? (
+                                    <div className="space-y-4">
+                                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                            <div>
+                                                <Label htmlFor="employer-completion-time">Job completion time<RequiredMark /></Label>
+                                                <div className="mt-1.5 flex gap-2">
+                                                    <Input
+                                                        id="employer-completion-time"
+                                                        type="number"
+                                                        name="completionTime"
+                                                        value={input.completionTime}
+                                                        onChange={changeEventHandler}
+                                                        min="1"
+                                                        step="1"
+                                                        placeholder="e.g. 2"
+                                                        className="flex-1"
+                                                    />
+                                                    <select
+                                                        name="completionTimeUnit"
+                                                        value={input.completionTimeUnit}
+                                                        onChange={changeEventHandler}
+                                                        aria-label="Completion time unit"
+                                                        className="h-10 w-32 shrink-0 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                    >
+                                                        {COMPLETION_TIME_UNITS.map((unit) => (
+                                                            <option key={unit} value={unit}>{unit}</option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                                <p className="mt-1.5 text-xs text-muted-foreground">
+                                                    How long the freelancer has to complete the work.
+                                                </p>
+                                            </div>
+
+                                            <div>
+                                                <Label htmlFor="employer-freelance-budget">Freelance job budget<RequiredMark /></Label>
+                                                <div className="mt-1.5 flex gap-2">
+                                                    <div className="relative flex-1">
+                                                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">₹</span>
+                                                        <Input
+                                                            id="employer-freelance-budget"
+                                                            type="number"
+                                                            name="freelanceBudget"
+                                                            value={input.freelanceBudget}
+                                                            onChange={changeEventHandler}
+                                                            min="1"
+                                                            step="1"
+                                                            placeholder="e.g. 5000"
+                                                            className="pl-7"
+                                                        />
+                                                    </div>
+                                                    <select
+                                                        name="freelanceBudgetUnit"
+                                                        value={input.freelanceBudgetUnit}
+                                                        onChange={changeEventHandler}
+                                                        aria-label="Budget unit"
+                                                        className="h-10 w-32 shrink-0 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                    >
+                                                        {BUDGET_UNITS.map((unit) => (
+                                                            <option key={unit.value} value={unit.value}>{unit.label}</option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                                <p className="mt-1.5 text-xs text-muted-foreground">
+                                                    Enter the amount and how it is charged.
+                                                </p>
+                                            </div>
                                         </div>
-                                        <p className="mt-1.5 text-xs text-muted-foreground">{annualCtcLabel}</p>
+
+                                        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-3 text-sm">
+                                            <span className="font-semibold text-foreground">Preview:</span>
+                                            <span className="rounded-full bg-background px-2.5 py-0.5 text-xs font-semibold text-primary ring-1 ring-primary/20">
+                                                {budgetPreviewLabel}
+                                            </span>
+                                            <span className="text-muted-foreground" aria-hidden="true">·</span>
+                                            <span className="rounded-full bg-background px-2.5 py-0.5 text-xs font-semibold text-secondary ring-1 ring-border">
+                                                Completes in {completionLabel}
+                                            </span>
+                                        </div>
                                     </div>
+                                ) : (
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    {isInternship ? (
+                                        <>
+                                            <div className="sm:col-span-2">
+                                                <Label id="employer-stipend-type-label">Stipend<RequiredMark /></Label>
+                                                <div
+                                                    className="mt-1.5 grid gap-2 sm:grid-cols-2"
+                                                    role="radiogroup"
+                                                    aria-labelledby="employer-stipend-type-label"
+                                                >
+                                                    {STIPEND_TYPES.map((type) => {
+                                                        const active = input.stipendType === type;
+                                                        return (
+                                                            <button
+                                                                key={type}
+                                                                type="button"
+                                                                role="radio"
+                                                                aria-checked={active}
+                                                                onClick={() => setField('stipendType', type)}
+                                                                className={cn(
+                                                                    'no-btn-hover flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition-all',
+                                                                    active
+                                                                        ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary/30'
+                                                                        : 'border-border bg-background text-muted-foreground hover:!border-primary/40 hover:!text-foreground',
+                                                                )}
+                                                            >
+                                                                <span className="min-w-0">
+                                                                    <span className="block text-sm font-semibold">{type}</span>
+                                                                    <span className="block text-[11px] text-muted-foreground">
+                                                                        {type === 'Paid' ? 'Fixed monthly stipend' : 'No stipend provided'}
+                                                                    </span>
+                                                                </span>
+                                                                {active ? <Check className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+
+                                            {input.stipendType === 'Paid' ? (
+                                                <div>
+                                                    <Label htmlFor="employer-job-stipend">Fixed stipend (per month)<RequiredMark /></Label>
+                                                    <div className="relative mt-1.5">
+                                                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">₹</span>
+                                                        <Input
+                                                            id="employer-job-stipend"
+                                                            type="number"
+                                                            name="stipend"
+                                                            value={input.stipend}
+                                                            onChange={changeEventHandler}
+                                                            min="1"
+                                                            step="1"
+                                                            placeholder="e.g. 10000"
+                                                            className="pl-7 pr-16"
+                                                        />
+                                                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">/ month</span>
+                                                    </div>
+                                                    <p className="mt-1.5 text-xs text-muted-foreground">
+                                                        {hasValidStipend
+                                                            ? `Stipend: ₹${Math.round(stipendNumber).toLocaleString('en-IN')} / month`
+                                                            : 'Enter the fixed monthly stipend amount.'}
+                                                    </p>
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/30 p-3.5 text-sm text-muted-foreground">
+                                                    <Gift className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                                                    <span>This is an unpaid internship. No stipend will be shown to candidates.</span>
+                                                </div>
+                                            )}
+                                        </>
+                                    ) : (
+                                        <div>
+                                            <Label htmlFor="employer-job-salary">CTC (in LPA)<RequiredMark /></Label>
+                                            <div className="relative mt-1.5">
+                                                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">₹</span>
+                                                <Input
+                                                    id="employer-job-salary"
+                                                    type="number"
+                                                    name="salaryLpa"
+                                                    value={input.salaryLpa}
+                                                    onChange={changeEventHandler}
+                                                    min="0.1"
+                                                    step="0.1"
+                                                    placeholder="e.g. 6"
+                                                    className="pl-7 pr-14"
+                                                />
+                                                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">LPA</span>
+                                            </div>
+                                            <p className="mt-1.5 text-xs text-muted-foreground">{annualCtcLabel}</p>
+                                        </div>
+                                    )}
 
                                     <div>
                                         <Label htmlFor="employer-job-incentive">Incentive</Label>
@@ -578,7 +1120,7 @@ const EmployerPostJob = () => {
                                             name="incentive"
                                             value={input.incentive}
                                             onChange={changeEventHandler}
-                                            placeholder="e.g. Up to ₹1L annual performance bonus"
+                                            placeholder={isInternship ? 'e.g. Performance bonus or PPO' : 'e.g. Up to ₹1L annual performance bonus'}
                                             maxLength={200}
                                             className="mt-1.5"
                                         />
@@ -594,14 +1136,17 @@ const EmployerPostJob = () => {
                                                 id="employer-job-perks"
                                                 value={input.perks}
                                                 onChange={(value) => setField('perks', value)}
-                                                placeholder="e.g. 5 days work week, Health insurance"
-                                                suggestions={PERK_OPTIONS}
+                                                placeholder={isInternship
+                                                    ? 'e.g. Certificate, Flexible hours, Letter of recommendation'
+                                                    : 'e.g. 5 days work week, Health insurance'}
+                                                suggestions={isInternship ? INTERNSHIP_PERK_OPTIONS : PERK_OPTIONS}
                                                 maxItems={MAX_PERKS}
                                                 hint="Pick from the suggestions or type your own perk, then press Enter."
                                             />
                                         </div>
                                     </div>
                                 </div>
+                                )}
                             </FormSection>
 
                             {/* 4. Screening questions */}
@@ -683,19 +1228,14 @@ const EmployerPostJob = () => {
                                 </Button>
                             </FormSection>
 
-                            <div className="flex flex-col gap-3 sm:flex-row">
-                                <Button
-                                    type="submit"
-                                    disabled={loading || isLoadingCompanies || companies.length === 0}
-                                    className="h-11 flex-1 rounded-xl font-semibold hover:!bg-primary/90"
-                                >
-                                    {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                                    {loading ? 'Publishing…' : 'Publish job'}
-                                </Button>
-                                <Button asChild variant="outline" className="h-11 rounded-xl sm:w-48">
-                                    <Link to="/employer/companies">Manage companies</Link>
-                                </Button>
-                            </div>
+                            <Button
+                                type="submit"
+                                disabled={loading || isLoadingCompanies || companies.length === 0}
+                                className="h-11 w-full rounded-xl font-semibold hover:!bg-primary/90"
+                            >
+                                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                                {loading ? 'Publishing…' : 'Publish job'}
+                            </Button>
 
                             {companies.length === 0 && !isLoadingCompanies ? (
                                 <p className="text-center text-sm text-destructive">
@@ -722,7 +1262,11 @@ const EmployerPostJob = () => {
                                     </span>
                                     <div className="min-w-0">
                                         <h3 className="truncate text-base font-bold text-foreground">
-                                            {input.title.trim() || 'Your job title'}
+                                            {input.title.trim() || (isInternship
+                                                ? 'Your internship profile'
+                                                : isFreelance
+                                                    ? 'Your freelance job title'
+                                                    : 'Your job title')}
                                         </h3>
                                         <p className="truncate text-sm text-muted-foreground">
                                             {selectedCompany?.name || 'Your company'}
@@ -735,7 +1279,11 @@ const EmployerPostJob = () => {
                                         {input.opportunityType}
                                     </span>
                                     <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-[11px] font-semibold text-accent">
-                                        {input.jobType}
+                                        {isInternship
+                                            ? `Internship · ${input.jobType}`
+                                            : isFreelance
+                                                ? 'Freelance · Contract'
+                                                : input.jobType}
                                     </span>
                                     <span className="inline-flex items-center gap-1 rounded-full bg-secondary/10 px-2.5 py-0.5 text-[11px] font-semibold text-secondary">
                                         {WorkModeIcon ? <WorkModeIcon className="h-3 w-3" aria-hidden="true" /> : null}
@@ -744,30 +1292,85 @@ const EmployerPostJob = () => {
                                 </div>
 
                                 <p className="mt-3 line-clamp-3 text-xs leading-5 text-muted-foreground">
-                                    {input.description.trim() || 'Your job description will appear here.'}
+                                    {(isInternship
+                                        ? input.responsibilities.trim()
+                                        : isFreelance
+                                            ? input.scopeOfWork.trim()
+                                            : input.description.trim())
+                                        || (isInternship
+                                            ? "Your intern's responsibilities will appear here."
+                                            : isFreelance
+                                                ? 'Your scope of work will appear here.'
+                                                : 'Your job description will appear here.')}
                                 </p>
 
                                 <dl className="mt-4 grid grid-cols-2 gap-2 text-xs">
-                                    <div className="rounded-xl border border-border bg-background p-2.5">
-                                        <dt className="flex items-center gap-1 text-muted-foreground">
-                                            <IndianRupee className="h-3 w-3" aria-hidden="true" />
-                                            CTC
-                                        </dt>
-                                        <dd className="mt-1 font-semibold text-foreground">
-                                            {hasValidCtc ? `₹${Number(input.salaryLpa).toFixed(1).replace(/\.0$/, '')} LPA` : 'Not set'}
-                                        </dd>
-                                    </div>
-                                    <div className="rounded-xl border border-border bg-background p-2.5">
-                                        <dt className="flex items-center gap-1 text-muted-foreground">
-                                            <Clock className="h-3 w-3" aria-hidden="true" />
-                                            Experience
-                                        </dt>
-                                        <dd className="mt-1 font-semibold text-foreground">
-                                            {Number.isFinite(previewExperience) && input.experience !== ''
-                                                ? `${previewExperience}+ yrs`
-                                                : 'Not set'}
-                                        </dd>
-                                    </div>
+                                    {isInternship ? (
+                                        <>
+                                            <div className="rounded-xl border border-border bg-background p-2.5">
+                                                <dt className="flex items-center gap-1 text-muted-foreground">
+                                                    <IndianRupee className="h-3 w-3" aria-hidden="true" />
+                                                    Stipend
+                                                </dt>
+                                                <dd className="mt-1 font-semibold text-foreground">
+                                                    {input.stipendType === 'Paid'
+                                                        ? (hasValidStipend
+                                                            ? `₹${Math.round(stipendNumber).toLocaleString('en-IN')}/mo`
+                                                            : 'Not set')
+                                                        : 'Unpaid'}
+                                                </dd>
+                                            </div>
+                                            <div className="rounded-xl border border-border bg-background p-2.5">
+                                                <dt className="flex items-center gap-1 text-muted-foreground">
+                                                    <Clock className="h-3 w-3" aria-hidden="true" />
+                                                    Duration
+                                                </dt>
+                                                <dd className="mt-1 font-semibold text-foreground">
+                                                    {input.internshipDuration} {input.internshipDuration === '1' ? 'month' : 'months'}
+                                                </dd>
+                                            </div>
+                                        </>
+                                    ) : isFreelance ? (
+                                        <>
+                                            <div className="rounded-xl border border-border bg-background p-2.5">
+                                                <dt className="flex items-center gap-1 text-muted-foreground">
+                                                    <IndianRupee className="h-3 w-3" aria-hidden="true" />
+                                                    Budget
+                                                </dt>
+                                                <dd className="mt-1 truncate font-semibold text-foreground">{budgetPreviewLabel}</dd>
+                                            </div>
+                                            <div className="rounded-xl border border-border bg-background p-2.5">
+                                                <dt className="flex items-center gap-1 text-muted-foreground">
+                                                    <Clock className="h-3 w-3" aria-hidden="true" />
+                                                    Completion time
+                                                </dt>
+                                                <dd className="mt-1 font-semibold text-foreground">{completionLabel}</dd>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <div className="rounded-xl border border-border bg-background p-2.5">
+                                                <dt className="flex items-center gap-1 text-muted-foreground">
+                                                    <IndianRupee className="h-3 w-3" aria-hidden="true" />
+                                                    CTC
+                                                </dt>
+                                                <dd className="mt-1 font-semibold text-foreground">
+                                                    {hasValidCtc ? `₹${Number(input.salaryLpa).toFixed(1).replace(/\.0$/, '')} LPA` : 'Not set'}
+                                                </dd>
+                                            </div>
+                                            <div className="rounded-xl border border-border bg-background p-2.5">
+                                                <dt className="flex items-center gap-1 text-muted-foreground">
+                                                    <Clock className="h-3 w-3" aria-hidden="true" />
+                                                    Experience
+                                                </dt>
+                                                <dd className="mt-1 font-semibold text-foreground">
+                                                    {Number.isFinite(previewExperience) && input.experience !== ''
+                                                        ? `${previewExperience}+ yrs`
+                                                        : 'Not set'}
+                                                </dd>
+                                            </div>
+                                        </>
+                                    )}
                                     <div className="rounded-xl border border-border bg-background p-2.5">
                                         <dt className="flex items-center gap-1 text-muted-foreground">
                                             <Users className="h-3 w-3" aria-hidden="true" />
@@ -783,6 +1386,16 @@ const EmployerPostJob = () => {
                                         <dd className="mt-1 truncate font-semibold text-foreground">{input.location.trim() || 'Not set'}</dd>
                                     </div>
                                 </dl>
+
+                                {isInternship || isFreelance ? (
+                                    <div className="mt-2 rounded-xl border border-border bg-background p-2.5 text-xs">
+                                        <p className="flex items-center gap-1 text-muted-foreground">
+                                            <CalendarDays className="h-3 w-3" aria-hidden="true" />
+                                            {isFreelance ? 'Job start date' : 'Start date'}
+                                        </p>
+                                        <p className="mt-1 font-semibold text-foreground">{startWindowLabel}</p>
+                                    </div>
+                                ) : null}
 
                                 {input.skills.length > 0 ? (
                                     <div className="mt-4">
@@ -842,7 +1455,11 @@ const EmployerPostJob = () => {
                                 <ul className="mt-3 space-y-2 text-xs leading-5 text-muted-foreground">
                                     <li className="flex gap-2">
                                         <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
-                                        Keep the title specific, like &ldquo;React Developer&rdquo;.
+                                        {isInternship
+                                            ? 'Mention a clear start window and duration.'
+                                            : isFreelance
+                                                ? 'Set a realistic scope, timeline, and budget.'
+                                                : 'Keep the title specific, like \u201cReact Developer\u201d.'}
                                     </li>
                                     <li className="flex gap-2">
                                         <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />

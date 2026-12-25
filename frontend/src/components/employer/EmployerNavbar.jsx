@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { Briefcase, LogOut, Menu, UserRound, X } from 'lucide-react';
+import { Briefcase, ChevronDown, LogOut, Menu, Settings, UserRound, X } from 'lucide-react';
 import { Button, buttonVariants } from '../ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { toast } from 'sonner';
 import useApi from '@/hooks/useApi';
 import { USER_API_END_POINT } from '@/utils/constant';
@@ -11,6 +13,9 @@ import { setUser } from '@/redux/authSlice';
 import { cn } from '@/lib/utils';
 import ThemeToggle from '../shared/ThemeToggle';
 import { useEmployerWorkspace } from '@/context/EmployerWorkspaceContext';
+
+const menuItemClass =
+    'no-btn-hover flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:!bg-muted hover:!text-foreground';
 
 const publicLinks = [
     { to: '/employer', label: 'Home', exact: true },
@@ -20,7 +25,6 @@ const publicLinks = [
 // Visible once the two-step organization setup is complete.
 const workspaceLinks = [
     { to: '/employer/dashboard', label: 'Dashboard' },
-    { to: '/employer/companies', label: 'Companies' },
     { to: '/employer/post-job', label: 'Post a Job' },
     { to: '/employer/contact', label: 'Get in Touch' },
     { to: '/employer/profile', label: 'Profile' },
@@ -28,12 +32,13 @@ const workspaceLinks = [
 
 const EmployerNavbar = ({ transparent = false }) => {
     const { user } = useSelector((store) => store.auth);
-    const { hasCompany } = useEmployerWorkspace();
+    const { hasCompany, company } = useEmployerWorkspace();
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const location = useLocation();
     const api = useApi();
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [userMenuOpen, setUserMenuOpen] = useState(false);
 
     const isActive = (to, exact = false) => {
         if (exact) return location.pathname === to;
@@ -57,9 +62,34 @@ const EmployerNavbar = ({ transparent = false }) => {
         } catch (error) {
             toast.error(error.message || 'Logout failed');
         } finally {
+            setUserMenuOpen(false);
             closeMobile();
         }
     };
+
+    const manageAccountHandler = () => {
+        setUserMenuOpen(false);
+        closeMobile();
+        navigate('/employer/profile');
+    };
+
+    const displayName = user?.fullname || user?.email?.split('@')[0] || 'Employer';
+    const displayEmail = user?.email || '';
+    const employerLogo = company?.logo || user?.profile?.profilePhoto || '';
+    const initials = displayName
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() || '')
+        .join('') || 'E';
+
+    const renderAvatar = (className = 'h-8 w-8') => (
+        <Avatar className={cn('rounded-full border border-border bg-primary/10', className)}>
+            {employerLogo ? <AvatarImage src={employerLogo} alt={displayName} className="object-cover" /> : null}
+            <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">{initials}</AvatarFallback>
+        </Avatar>
+    );
 
     const visibleLinks = !user ? publicLinks : (hasCompany ? workspaceLinks : []);
 
@@ -151,15 +181,59 @@ const EmployerNavbar = ({ transparent = false }) => {
 
                 <div className="hidden items-center gap-2 lg:flex">
                     {user ? (
-                        <>
-                            <span className="hidden max-w-[10rem] truncate text-sm font-medium text-muted-foreground xl:inline">
-                                {user.fullname || user.email || 'Employer'}
-                            </span>
-                            <Button type="button" variant="outline" size="sm" onClick={logoutHandler} className="gap-1.5">
-                                <LogOut className="h-4 w-4" aria-hidden="true" />
-                                Logout
-                            </Button>
-                        </>
+                        <Popover open={userMenuOpen} onOpenChange={setUserMenuOpen}>
+                            <PopoverTrigger asChild>
+                                <button
+                                    type="button"
+                                    aria-label="Open account menu"
+                                    aria-haspopup="menu"
+                                    className={cn(
+                                        'group flex items-center gap-1.5 rounded-full border p-1 pr-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                                        transparent
+                                            ? 'hover:!border-white/60 hover:!bg-black/50 hover:!text-white border-white/40 bg-black/30 text-white backdrop-blur-sm'
+                                            : 'hover:!border-primary/40 hover:!bg-muted hover:!text-foreground border-border bg-card text-foreground',
+                                    )}
+                                >
+                                    {renderAvatar('h-8 w-8')}
+                                    <ChevronDown
+                                        className={cn(
+                                            'h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180',
+                                            transparent ? 'text-white/80' : 'text-muted-foreground',
+                                        )}
+                                        aria-hidden="true"
+                                    />
+                                </button>
+                            </PopoverTrigger>
+                            <PopoverContent align="end" sideOffset={10} className="w-72 overflow-hidden p-0">
+                                <div className="border-b border-border bg-muted/40 px-4 py-3">
+                                    <p className="truncate text-sm font-semibold text-foreground">{displayName}</p>
+                                    {displayEmail ? (
+                                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{displayEmail}</p>
+                                    ) : null}
+                                </div>
+                                <div className="p-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={manageAccountHandler}
+                                        className={menuItemClass}
+                                    >
+                                        <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                        Manage account
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={logoutHandler}
+                                        className={cn(
+                                            menuItemClass,
+                                            'text-destructive hover:!bg-destructive/10 hover:!text-destructive',
+                                        )}
+                                    >
+                                        <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                        Logout
+                                    </button>
+                                </div>
+                            </PopoverContent>
+                        </Popover>
                     ) : renderAuthLinks()}
                     <ThemeToggle
                         className={cn(
@@ -202,10 +276,36 @@ const EmployerNavbar = ({ transparent = false }) => {
                     <ul className="flex flex-col gap-1">{renderLinks(true)}</ul>
                     <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
                         {user ? (
-                            <Button type="button" variant="outline" onClick={logoutHandler} className="w-full justify-center gap-2">
-                                <LogOut className="h-4 w-4" aria-hidden="true" />
-                                Logout
-                            </Button>
+                            <>
+                                <div className="mb-1 flex items-center gap-3 px-1 py-1">
+                                    {renderAvatar('h-10 w-10')}
+                                    <div className="min-w-0 flex-1">
+                                        <p className={cn('truncate text-sm font-semibold', transparent ? 'text-white' : 'text-foreground')}>
+                                            {displayName}
+                                        </p>
+                                        {displayEmail ? (
+                                            <p className={cn('truncate text-xs', transparent ? 'text-white/70' : 'text-muted-foreground')}>
+                                                {displayEmail}
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={manageAccountHandler}
+                                    className={cn(
+                                        menuItemClass,
+                                        transparent && 'text-white/85 hover:!bg-white/10 hover:!text-white',
+                                    )}
+                                >
+                                    <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                    Manage account
+                                </button>
+                                <Button type="button" variant="outline" onClick={logoutHandler} className="w-full justify-center gap-2">
+                                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                                    Logout
+                                </Button>
+                            </>
                         ) : renderAuthLinks(true, closeMobile)}
                     </div>
                 </div>

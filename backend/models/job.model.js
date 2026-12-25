@@ -20,6 +20,64 @@ const jobSchema = new mongoose.Schema({
     skills: [{
         type: String
     }],
+    responsibilities: {
+        type: String,
+        default: ""
+    },
+    // Internship-specific fields (used when opportunityType === "Internship")
+    internshipStartType: {
+        type: String,
+        enum: ["Immediately", "Later"],
+        default: "Immediately"
+    },
+    internshipStartFrom: {
+        type: Date,
+        default: null
+    },
+    internshipStartTo: {
+        type: Date,
+        default: null
+    },
+    internshipDuration: {
+        type: Number,
+        min: 1,
+        max: 6
+    },
+    stipendType: {
+        type: String,
+        enum: ["Paid", "Unpaid"]
+    },
+    stipend: {
+        type: Number,
+        min: 0,
+        default: 0
+    },
+    // Freelance-specific fields (used when opportunityType === "Freelance")
+    freelanceCategory: {
+        type: String,
+        default: ""
+    },
+    scopeOfWork: {
+        type: String,
+        default: ""
+    },
+    completionTime: {
+        type: Number,
+        min: 0
+    },
+    completionTimeUnit: {
+        type: String,
+        enum: ["Hours", "Days", "Weeks"]
+    },
+    freelanceBudget: {
+        type: Number,
+        min: 0,
+        default: 0
+    },
+    freelanceBudgetUnit: {
+        type: String,
+        enum: ["Hour", "Day", "Week"]
+    },
     salary: {
         type: Number,
         required: true

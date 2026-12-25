@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import {
@@ -14,7 +14,6 @@ import {
 import EmployerNavbar from './EmployerNavbar';
 import EmployerOnboarding from './EmployerOnboarding';
 import { useEmployerWorkspace } from '@/context/EmployerWorkspaceContext';
-import { Button } from '../ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 
 const InfoRow = ({ icon: Icon, label, value }) => {
@@ -81,9 +80,6 @@ const EmployerProfile = () => {
                                     : company?.name || 'Organization'}
                             </p>
                         </div>
-                        <Button asChild className="rounded-xl">
-                            <Link to="/employer/companies">Manage companies</Link>
-                        </Button>
                     </section>
 
                     <section className="mt-7 grid gap-5 lg:grid-cols-[1fr_1.2fr]">

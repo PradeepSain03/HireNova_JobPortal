@@ -59,6 +59,24 @@ const Job = ({ job }) => {
     const salaryInLakh = Number.isFinite(numericSalary)
         ? +(numericSalary / 100000).toFixed(2)
         : job?.salary;
+    const isInternship = job?.opportunityType === 'Internship';
+    const isFreelance = job?.opportunityType === 'Freelance';
+    const numericStipend = Number(job?.stipend);
+    const numericBudget = Number(job?.freelanceBudget);
+    const budgetUnit = job?.freelanceBudgetUnit === 'Hour'
+        ? 'hr'
+        : job?.freelanceBudgetUnit === 'Day'
+            ? 'day'
+            : 'wk';
+    const salaryBadgeLabel = isInternship
+        ? (job?.stipendType === 'Paid' && Number.isFinite(numericStipend) && numericStipend > 0
+            ? `₹${Math.round(numericStipend).toLocaleString('en-IN')}/mo`
+            : 'Unpaid')
+        : isFreelance
+            ? (Number.isFinite(numericBudget) && numericBudget > 0
+                ? `₹${Math.round(numericBudget).toLocaleString('en-IN')}/${budgetUnit}`
+                : 'Budget N/A')
+            : `${salaryInLakh}LPA`;
 
     return (
         <div className='flex h-full flex-col rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary hover:shadow-xl'>
@@ -100,7 +118,7 @@ const Job = ({ job }) => {
                 {job?.workMode ? (
                     <Badge className='rounded-full border-transparent bg-muted font-semibold text-muted-foreground hover:bg-muted' variant="ghost">{job.workMode}</Badge>
                 ) : null}
-                <Badge className='rounded-full border-transparent bg-secondary/10 font-semibold text-secondary hover:bg-secondary/10' variant="ghost">{salaryInLakh}LPA</Badge>
+                <Badge className='rounded-full border-transparent bg-secondary/10 font-semibold text-secondary hover:bg-secondary/10' variant="ghost">{salaryBadgeLabel}</Badge>
             </div>
 
             {/* footer actions */}
@@ -141,6 +159,10 @@ Job.propTypes = {
         jobType: PropTypes.string,
         opportunityType: PropTypes.string,
         workMode: PropTypes.string,
+        stipendType: PropTypes.string,
+        stipend: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+        freelanceBudget: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+        freelanceBudgetUnit: PropTypes.string,
         company: PropTypes.shape({
             logo: PropTypes.string,
             name: PropTypes.string,
