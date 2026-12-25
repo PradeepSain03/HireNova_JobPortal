@@ -22,7 +22,7 @@ const publicLinks = [
     { to: '/employer/post-job', label: 'Post a Job' },
 ];
 
-// Visible once the two-step organization setup is complete.
+// Visible once the two-step organization setup is completed.
 const workspaceLinks = [
     { to: '/employer/dashboard', label: 'Dashboard' },
     { to: '/employer/post-job', label: 'Post a Job' },
