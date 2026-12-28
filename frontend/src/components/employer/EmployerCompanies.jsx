@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Building2, Loader2, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import EmployerNavbar from './EmployerNavbar';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -81,8 +80,7 @@ const EmployerCompanies = () => {
     };
 
     return (
-        <div className="min-h-screen bg-background text-foreground">
-            <EmployerNavbar />
+        <>
             <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
                 <section className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                     <div>
@@ -169,7 +167,7 @@ const EmployerCompanies = () => {
                     )}
                 </section>
             </main>
-        </div>
+        </>
     );
 };
 

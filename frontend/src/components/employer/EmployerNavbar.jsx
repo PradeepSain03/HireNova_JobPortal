@@ -30,7 +30,7 @@ const workspaceLinks = [
     
 ];
 
-const EmployerNavbar = ({ transparent = false }) => {
+const EmployerNavbar = ({ transparent = false, onMenuClick = null, menuOpen = false }) => {
     const { user } = useSelector((store) => store.auth);
     const { hasCompany, company } = useEmployerWorkspace();
     const dispatch = useDispatch();
@@ -91,7 +91,10 @@ const EmployerNavbar = ({ transparent = false }) => {
         </Avatar>
     );
 
-    const visibleLinks = !user ? publicLinks : (hasCompany ? workspaceLinks : []);
+    // When the workspace sidebar is active, navigation links live in the aside.
+    const visibleLinks = onMenuClick
+        ? []
+        : (!user ? publicLinks : (hasCompany ? workspaceLinks : []));
 
     const renderLinks = (mobile = false) => visibleLinks.map((link) => {
         const active = isActive(link.to, link.exact);
@@ -167,108 +170,129 @@ const EmployerNavbar = ({ transparent = false }) => {
                 : 'border-b border-border/60 bg-background/90 shadow-sm backdrop-blur-xl',
         )}>
             <nav aria-label="Employer navigation" className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
-                <Link to="/employer" onClick={closeMobile} className="group flex min-w-0 items-center gap-2.5" aria-label="Employer home">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/30 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-105">
-                        <Briefcase className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span className={cn('truncate text-lg font-bold tracking-tight sm:text-xl', transparent ? 'text-white' : 'text-foreground')}>
-                        Hire<span className="text-accent">Nova</span>
-                        <span className={cn('ml-1 hidden text-sm font-semibold sm:inline', transparent ? 'text-white/90' : 'text-primary')}>Employer</span>
-                    </span>
-                </Link>
-
-                <ul className="hidden items-center gap-1 lg:flex">{renderLinks()}</ul>
-
-                <div className="hidden items-center gap-2 lg:flex">
-                    {user ? (
-                        <Popover open={userMenuOpen} onOpenChange={setUserMenuOpen}>
-                            <PopoverTrigger asChild>
-                                <button
-                                    type="button"
-                                    aria-label="Open account menu"
-                                    aria-haspopup="menu"
-                                    className={cn(
-                                        'group flex items-center gap-1.5 rounded-full border p-1 pr-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                                        transparent
-                                            ? 'hover:!border-white/60 hover:!bg-black/50 hover:!text-white border-white/40 bg-black/30 text-white backdrop-blur-sm'
-                                            : 'hover:!border-primary/40 hover:!bg-muted hover:!text-foreground border-border bg-card text-foreground',
-                                    )}
-                                >
-                                    {renderAvatar('h-8 w-8')}
-                                    <ChevronDown
-                                        className={cn(
-                                            'h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180',
-                                            transparent ? 'text-white/80' : 'text-muted-foreground',
-                                        )}
-                                        aria-hidden="true"
-                                    />
-                                </button>
-                            </PopoverTrigger>
-                            <PopoverContent align="end" sideOffset={10} className="w-72 overflow-hidden p-0">
-                                <div className="border-b border-border bg-muted/40 px-4 py-3">
-                                    <p className="truncate text-sm font-semibold text-foreground">{displayName}</p>
-                                    {displayEmail ? (
-                                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{displayEmail}</p>
-                                    ) : null}
-                                </div>
-                                <div className="p-1.5">
-                                    <button
-                                        type="button"
-                                        onClick={manageAccountHandler}
-                                        className={menuItemClass}
-                                    >
-                                        <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                        Manage account
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={logoutHandler}
-                                        className={cn(
-                                            menuItemClass,
-                                            'text-destructive hover:!bg-destructive/10 hover:!text-destructive',
-                                        )}
-                                    >
-                                        <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                        Logout
-                                    </button>
-                                </div>
-                            </PopoverContent>
-                        </Popover>
-                    ) : renderAuthLinks()}
-                    <ThemeToggle
-                        className={cn(
-                            'ml-1',
-                            transparent && 'border-white/40 bg-black/30 text-white backdrop-blur-sm hover:!border-white/60 hover:!bg-black/50 hover:!text-white',
-                        )}
-                    />
+                <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+                    <Link to="/employer" onClick={closeMobile} className="group flex min-w-0 items-center gap-2.5" aria-label="Employer home">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/30 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-105">
+                            <Briefcase className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                        <span className={cn('truncate text-lg font-bold tracking-tight sm:text-xl', transparent ? 'text-white' : 'text-foreground')}>
+                            Hire<span className="text-accent">Nova</span>
+                            <span className={cn('ml-1 hidden text-sm font-semibold sm:inline', transparent ? 'text-white/90' : 'text-primary')}>Employer</span>
+                        </span>
+                    </Link>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
-                    <button
-                        type="button"
-                        className={cn(
-                            'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                            transparent
-                                ? 'text-white hover:!bg-white/10 hover:!text-white'
-                                : 'text-foreground hover:!bg-muted hover:!text-foreground',
-                        )}
-                        aria-label={mobileOpen ? 'Close employer menu' : 'Open employer menu'}
-                        aria-expanded={mobileOpen}
-                        aria-controls="employer-mobile-menu"
-                        onClick={() => setMobileOpen((open) => !open)}
-                    >
-                        {mobileOpen ? <X className="h-6 w-6" aria-hidden="true" /> : <Menu className="h-6 w-6" aria-hidden="true" />}
-                    </button>
+                {!onMenuClick ? (
+                    <ul className="hidden items-center gap-1 lg:flex">{renderLinks()}</ul>
+                ) : null}
+
+                <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                    {user ? (
+                        <div className={cn(!onMenuClick && 'hidden lg:block')}>
+                            <Popover open={userMenuOpen} onOpenChange={setUserMenuOpen}>
+                                <PopoverTrigger asChild>
+                                    <button
+                                        type="button"
+                                        aria-label="Open account menu"
+                                        aria-haspopup="menu"
+                                        className={cn(
+                                            'group flex items-center gap-1.5 rounded-full border p-1 pr-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:pr-2',
+                                            transparent
+                                                ? 'hover:!border-white/60 hover:!bg-black/50 hover:!text-white border-white/40 bg-black/30 text-white backdrop-blur-sm'
+                                                : 'hover:!border-primary/40 hover:!bg-muted hover:!text-foreground border-border bg-card text-foreground',
+                                        )}
+                                    >
+                                        {renderAvatar('h-8 w-8')}
+                                        <ChevronDown
+                                            className={cn(
+                                                'h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180',
+                                                transparent ? 'text-white/80' : 'text-muted-foreground',
+                                            )}
+                                            aria-hidden="true"
+                                        />
+                                    </button>
+                                </PopoverTrigger>
+                                <PopoverContent align="end" sideOffset={10} className="w-72 overflow-hidden p-0">
+                                    <div className="border-b border-border bg-muted/40 px-4 py-3">
+                                        <p className="truncate text-sm font-semibold text-foreground">{displayName}</p>
+                                        {displayEmail ? (
+                                            <p className="mt-0.5 truncate text-xs text-muted-foreground">{displayEmail}</p>
+                                        ) : null}
+                                    </div>
+                                    <div className="p-1.5">
+                                        <button
+                                            type="button"
+                                            onClick={manageAccountHandler}
+                                            className={menuItemClass}
+                                        >
+                                            <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                            Manage account
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={logoutHandler}
+                                            className={cn(
+                                                menuItemClass,
+                                                'text-destructive hover:!bg-destructive/10 hover:!text-destructive',
+                                            )}
+                                        >
+                                            <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                            Logout
+                                        </button>
+                                    </div>
+                                </PopoverContent>
+                            </Popover>
+                        </div>
+                    ) : (
+                        <div className="hidden items-center gap-2 lg:flex">{renderAuthLinks()}</div>
+                    )}
+
                     <ThemeToggle
                         className={cn(
-                            'h-10 w-10',
+                            'h-10 w-10 lg:h-9 lg:w-9',
                             transparent && 'border-white/40 bg-black/30 text-white backdrop-blur-sm hover:!border-white/60 hover:!bg-black/50 hover:!text-white',
                         )}
                     />
+
+                    {onMenuClick ? (
+                        <button
+                            type="button"
+                            onClick={onMenuClick}
+                            className={cn(
+                                'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden',
+                                transparent
+                                    ? 'text-white hover:!bg-white/10 hover:!text-white'
+                                    : 'text-foreground hover:!bg-muted hover:!text-foreground',
+                            )}
+                            aria-label={menuOpen ? 'Close employer sidebar' : 'Open employer sidebar'}
+                            aria-expanded={menuOpen}
+                            aria-controls="employer-sidebar"
+                        >
+                            {menuOpen ? <X className="h-6 w-6" aria-hidden="true" /> : <Menu className="h-6 w-6" aria-hidden="true" />}
+                        </button>
+                    ) : null}
+
+                    {!onMenuClick ? (
+                        <button
+                            type="button"
+                            className={cn(
+                                'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden',
+                                transparent
+                                    ? 'text-white hover:!bg-white/10 hover:!text-white'
+                                    : 'text-foreground hover:!bg-muted hover:!text-foreground',
+                            )}
+                            aria-label={mobileOpen ? 'Close employer menu' : 'Open employer menu'}
+                            aria-expanded={mobileOpen}
+                            aria-controls="employer-mobile-menu"
+                            onClick={() => setMobileOpen((open) => !open)}
+                        >
+                            {mobileOpen ? <X className="h-6 w-6" aria-hidden="true" /> : <Menu className="h-6 w-6" aria-hidden="true" />}
+                        </button>
+                    ) : null}
                 </div>
             </nav>
 
-            {mobileOpen && (
+            {!onMenuClick && mobileOpen && (
                 <div id="employer-mobile-menu" className={cn(
                     'border-t px-4 py-4 backdrop-blur-xl lg:hidden',
                     transparent ? 'border-white/10 bg-black/90' : 'border-border bg-background/95',
@@ -316,6 +340,8 @@ const EmployerNavbar = ({ transparent = false }) => {
 
 EmployerNavbar.propTypes = {
     transparent: PropTypes.bool,
+    onMenuClick: PropTypes.func,
+    menuOpen: PropTypes.bool,
 };
 
 export default EmployerNavbar;

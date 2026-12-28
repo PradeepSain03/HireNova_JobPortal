@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Briefcase, Building2, ClipboardList, Loader2, Users } from 'lucide-react';
-import EmployerNavbar from './EmployerNavbar';
 import { Button } from '../ui/button';
 import useApi from '@/hooks/useApi';
 import { COMPANY_API_END_POINT, JOB_API_END_POINT } from '@/utils/constant';
@@ -67,8 +66,7 @@ const EmployerDashboard = () => {
     ];
 
     return (
-        <div className="min-h-screen bg-background text-foreground">
-            <EmployerNavbar />
+        <>
             <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
                 <section className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -162,7 +160,7 @@ const EmployerDashboard = () => {
                     </div>
                 </section>
             </main>
-        </div>
+        </>
     );
 };
 

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Briefcase, Loader2, MapPin, Users } from 'lucide-react';
-import EmployerNavbar from './EmployerNavbar';
 import { Button } from '../ui/button';
 import useApi from '@/hooks/useApi';
 import { JOB_API_END_POINT } from '@/utils/constant';
@@ -41,8 +40,7 @@ const EmployerJobs = () => {
     }, [api]);
 
     return (
-        <div className="min-h-screen bg-background text-foreground">
-            <EmployerNavbar />
+        <>
             <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
                 <section className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                     <div>
@@ -123,7 +121,7 @@ const EmployerJobs = () => {
                     </div>
                 )}
             </main>
-        </div>
+        </>
     );
 };
 

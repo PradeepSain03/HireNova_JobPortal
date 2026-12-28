@@ -29,6 +29,7 @@ import EmployerApplicants from './components/employer/EmployerApplicants'
 import EmployerProtectedRoute from './components/employer/EmployerProtectedRoute'
 import EmployerProfile from './components/employer/EmployerProfile'
 import { EmployerWorkspaceProvider } from './components/employer/EmployerWorkspaceProvider'
+import EmployerWorkspaceLayout from './components/employer/EmployerWorkspaceLayout'
 
 
 function AppLayout() {
@@ -91,31 +92,35 @@ const appRouter = createBrowserRouter([
       },
       {
         path: "/employer/profile",
-        element: <EmployerProtectedRoute skipOnboarding><EmployerProfile /></EmployerProtectedRoute>
+        element: (
+          <EmployerProtectedRoute skipOnboarding>
+            <EmployerWorkspaceLayout><EmployerProfile /></EmployerWorkspaceLayout>
+          </EmployerProtectedRoute>
+        )
       },
       {
         path: "/employer/dashboard",
-        element: <EmployerProtectedRoute><EmployerDashboard /></EmployerProtectedRoute>
+        element: <EmployerProtectedRoute><EmployerWorkspaceLayout><EmployerDashboard /></EmployerWorkspaceLayout></EmployerProtectedRoute>
       },
       {
         path: "/employer/companies",
-        element: <EmployerProtectedRoute><EmployerCompanies /></EmployerProtectedRoute>
+        element: <EmployerProtectedRoute><EmployerWorkspaceLayout><EmployerCompanies /></EmployerWorkspaceLayout></EmployerProtectedRoute>
       },
       {
         path: "/employer/post-job",
-        element: <EmployerProtectedRoute><EmployerPostJob /></EmployerProtectedRoute>
+        element: <EmployerProtectedRoute><EmployerWorkspaceLayout><EmployerPostJob /></EmployerWorkspaceLayout></EmployerProtectedRoute>
       },
       {
         path: "/employer/contact",
-        element: <EmployerContact />
+        element: <EmployerWorkspaceLayout><EmployerContact /></EmployerWorkspaceLayout>
       },
       {
         path: "/employer/jobs",
-        element: <EmployerProtectedRoute><EmployerJobs /></EmployerProtectedRoute>
+        element: <EmployerProtectedRoute><EmployerWorkspaceLayout><EmployerJobs /></EmployerWorkspaceLayout></EmployerProtectedRoute>
       },
       {
         path: "/employer/jobs/:id/applicants",
-        element: <EmployerProtectedRoute><EmployerApplicants /></EmployerProtectedRoute>
+        element: <EmployerProtectedRoute><EmployerWorkspaceLayout><EmployerApplicants /></EmployerWorkspaceLayout></EmployerProtectedRoute>
       },
       {
         path: "/my-applications",

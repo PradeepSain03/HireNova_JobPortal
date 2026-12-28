@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
-import EmployerNavbar from './EmployerNavbar';
 import { Button } from '../ui/button';
 import useApi from '@/hooks/useApi';
 import { APPLICATION_API_END_POINT } from '@/utils/constant';
@@ -64,8 +63,7 @@ const EmployerApplicants = () => {
     };
 
     return (
-        <div className="min-h-screen bg-background text-foreground">
-            <EmployerNavbar />
+        <>
             <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
                 <section className="mb-7">
                     <Link to="/employer/jobs" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary">
@@ -171,7 +169,7 @@ const EmployerApplicants = () => {
                     </div>
                 )}
             </main>
-        </div>
+        </>
     );
 };
 

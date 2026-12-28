@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Mail, Phone } from 'lucide-react';
-import EmployerNavbar from './EmployerNavbar';
 import EmployerFooter from './EmployerFooter';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -24,8 +23,7 @@ const EmployerContact = () => {
     };
 
     return (
-        <div className="min-h-screen bg-background text-foreground">
-            <EmployerNavbar />
+        <>
             <main className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_1.3fr] lg:px-8">
                 <section>
                     <p className="text-sm font-semibold text-primary">Employer support</p>
@@ -85,7 +83,7 @@ const EmployerContact = () => {
                 </form>
             </main>
             <EmployerFooter />
-        </div>
+        </>
     );
 };
 

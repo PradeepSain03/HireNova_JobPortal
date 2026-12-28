@@ -11,7 +11,6 @@ import {
     UserRound,
     Users,
 } from 'lucide-react';
-import EmployerNavbar from './EmployerNavbar';
 import EmployerOnboarding from './EmployerOnboarding';
 import { useEmployerWorkspace } from '@/context/EmployerWorkspaceContext';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
@@ -45,8 +44,7 @@ const EmployerProfile = () => {
     };
 
     return (
-        <div className="min-h-screen bg-background text-foreground">
-            <EmployerNavbar />
+        <>
 
             {!checked && loading ? (
                 <div
@@ -150,7 +148,7 @@ const EmployerProfile = () => {
                     </section>
                 </main>
             )}
-        </div>
+        </>
     );
 };
 

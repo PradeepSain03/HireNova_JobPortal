@@ -25,7 +25,6 @@ import {
     Wifi,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import EmployerNavbar from './EmployerNavbar';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -477,8 +476,7 @@ const EmployerPostJob = () => {
             : 'Later');
 
     return (
-        <div className="min-h-screen bg-background text-foreground">
-            <EmployerNavbar />
+        <>
             <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
                 <section className="mb-7">
                     <p className="text-sm font-semibold text-primary">Employer hiring</p>
@@ -1475,7 +1473,7 @@ const EmployerPostJob = () => {
                     </div>
                 </form>
             </main>
-        </div>
+        </>
     );
 };
 
