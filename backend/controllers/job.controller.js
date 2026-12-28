@@ -5,6 +5,7 @@ import {
     MAX_SCREENING_QUESTIONS,
     DEFAULT_SCREENING_QUESTION,
 } from "../models/job.model.js";
+import { Company } from "../models/company.model.js";
 
 const MAX_LIST_ITEMS = 30;
 const MAX_LIST_ITEM_LENGTH = 80;
@@ -643,23 +644,180 @@ export const getJobById = async (req, res) => {
     }
 }
 // admin kitne job create kra hai abhi tk
+const ADMIN_JOBS_PAGE_SIZE = 8;
+const ADMIN_JOBS_MAX_PAGE_SIZE = 50;
+const MIN_ADMIN_SEARCH_CHARS = 3;
+const MAX_ADMIN_SEARCH_WORDS = 8;
+
+const splitAdminSearchWords = (value = '') => value
+    .split(/[\s,]+/)
+    .map((word) => word.replace(/^[^\p{L}\p{N}+#.]+|[^\p{L}\p{N}+#.]+$/gu, ''))
+    .filter(Boolean);
+
+const buildAdminJobsFilter = async (adminId, { search = '', type = '' } = {}) => {
+    const baseQuery = { created_by: adminId };
+    let matchedType = '';
+
+    const rawType = typeof type === 'string' ? type.trim() : '';
+    if (rawType && rawType.toLowerCase() !== 'all') {
+        const foundType = OPPORTUNITY_TYPES.find((option) => option.toLowerCase() === rawType.toLowerCase());
+        if (!foundType) {
+            return { error: `Type must be one of: All, ${OPPORTUNITY_TYPES.join(', ')}.` };
+        }
+        matchedType = foundType;
+    }
+
+    const trimmedSearch = typeof search === 'string' ? search.trim().slice(0, 200) : '';
+    const words = splitAdminSearchWords(trimmedSearch).slice(0, MAX_ADMIN_SEARCH_WORDS);
+
+    if (words.length === 0) {
+        const query = { ...baseQuery };
+        if (matchedType) query.opportunityType = matchedType;
+        return { query, fallbackQuery: null };
+    }
+
+    const wordConditions = await Promise.all(words.map(async (word) => {
+        const regex = { $regex: escapeRegex(word), $options: 'i' };
+        const matchingCompanies = await Company.find({ name: regex }).select('_id').lean();
+        const companyIds = matchingCompanies.map((company) => company._id);
+
+        const fields = [
+            { title: regex },
+            { location: regex },
+            { jobType: regex },
+            { workMode: regex },
+            { opportunityType: regex },
+            { skills: regex },
+            { requirements: regex },
+            { freelanceCategory: regex },
+            { description: regex },
+        ];
+        if (companyIds.length > 0) fields.push({ company: { $in: companyIds } });
+
+        return { $or: fields };
+    }));
+
+    const query = {
+        ...baseQuery,
+        $and: wordConditions,
+    };
+    if (matchedType) query.opportunityType = matchedType;
+
+    // If every word together matches nothing, fall back to matching any word
+    // so partial / descriptive searches still return relevant jobs.
+    let fallbackQuery = null;
+    if (words.length > 1) {
+        fallbackQuery = {
+            ...baseQuery,
+            $or: wordConditions,
+        };
+        if (matchedType) fallbackQuery.opportunityType = matchedType;
+    }
+
+    return { query, fallbackQuery };
+};
+
 export const getAdminJobs = async (req, res) => {
     try {
         const adminId = req.id;
-        const jobs = await Job.find({ created_by: adminId }).populate({
-            path: 'company',
-        }).sort({ createdAt: -1 });
-        if (!jobs) {
-            return res.status(404).json({
-                message: "Jobs not found.",
-                success: false
-            })
+        const rawSearch = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+
+        if (rawSearch && rawSearch.length < MIN_ADMIN_SEARCH_CHARS) {
+            return res.status(400).json({
+                message: `Please type at least ${MIN_ADMIN_SEARCH_CHARS} characters to search.`,
+                success: false,
+            });
+        }
+
+        const typeFilter = typeof req.query.type === 'string'
+            ? req.query.type
+            : (typeof req.query.opportunityType === 'string' ? req.query.opportunityType : '');
+
+        const { query: primaryQuery, fallbackQuery, error: filterError } = await buildAdminJobsFilter(adminId, {
+            search: rawSearch,
+            type: typeFilter,
+        });
+        if (filterError) {
+            return res.status(400).json({ message: filterError, success: false });
+        }
+
+        let query = primaryQuery;
+        if (fallbackQuery) {
+            const primaryMatches = await Job.countDocuments(primaryQuery);
+            if (primaryMatches === 0) query = fallbackQuery;
+        }
+
+        const paginationRequested =
+            req.query.page !== undefined ||
+            req.query.limit !== undefined ||
+            req.query.paginated === 'true';
+
+        // Backwards-compatible mode: dashboard/other callers still get all jobs.
+        if (!paginationRequested) {
+            const jobs = await Job.find(query).populate({
+                path: 'company',
+            }).sort({ createdAt: -1 });
+
+            return res.status(200).json({
+                jobs,
+                success: true,
+            });
+        }
+
+        const requestedPage = toPositiveInteger(req.query.page, 1);
+        const requestedLimit = toPositiveInteger(req.query.limit, ADMIN_JOBS_PAGE_SIZE);
+        const limit = Math.min(requestedLimit, ADMIN_JOBS_MAX_PAGE_SIZE);
+
+        const [totalJobs, jobs, allEmployerJobs, jobsWithApplicants] = await Promise.all([
+            Job.countDocuments(query),
+            Job.find(query).populate({
+                path: 'company',
+            }).sort({ createdAt: -1 }).skip((requestedPage - 1) * limit).limit(limit),
+            Job.find({ created_by: adminId }).select('applications').lean(),
+            Job.countDocuments({ created_by: adminId, 'applications.0': { $exists: true } }),
+        ]);
+
+        const totalPages = Math.max(1, Math.ceil(totalJobs / limit));
+        const currentPage = Math.min(requestedPage, totalPages);
+
+        let pageJobs = jobs;
+        if (currentPage !== requestedPage) {
+            pageJobs = await Job.find(query).populate({
+                path: 'company',
+            }).sort({ createdAt: -1 }).skip((currentPage - 1) * limit).limit(limit);
+        }
+
+        const totalAllJobs = allEmployerJobs.length;
+        const totalApplicants = allEmployerJobs.reduce(
+            (total, job) => total + (Array.isArray(job.applications) ? job.applications.length : 0),
+            0,
+        );
+
+        const pagination = {
+            totalJobs,
+            totalPages,
+            currentPage,
+            page: currentPage,
+            limit,
+            hasNextPage: currentPage < totalPages,
+            hasPreviousPage: currentPage > 1,
         };
+
         return res.status(200).json({
-            jobs,
-            success: true
-        })
+            jobs: pageJobs || [],
+            success: true,
+            pagination,
+            summary: {
+                totalJobs: totalAllJobs,
+                totalApplicants,
+                jobsWithApplicants,
+            },
+        });
     } catch (error) {
         console.log(error);
+        return res.status(500).json({
+            message: "Failed to fetch employer jobs.",
+            success: false,
+        });
     }
-}
+};
