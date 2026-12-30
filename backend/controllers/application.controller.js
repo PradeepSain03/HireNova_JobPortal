@@ -131,7 +131,8 @@ export const getApplicants = async (req,res) => {
             path:'applications',
             options:{sort:{createdAt:-1}},
             populate:{
-                path:'applicant'
+                path:'applicant',
+                select:'-password'
             }
         });
         if(!job){
@@ -149,6 +150,10 @@ export const getApplicants = async (req,res) => {
         console.log(error);
     }
 }
+
+const ALLOWED_APPLICATION_STATUSES = ['pending', 'reviewed', 'shortlisted', 'accepted', 'rejected', 'blocked'];
+const ALLOWED_INTERVIEW_MODES = ['Video Call', 'Phone Call', 'In Person'];
+
 export const updateStatus = async (req,res) => {
     try {
         const {status} = req.body;
@@ -160,6 +165,14 @@ export const updateStatus = async (req,res) => {
             })
         };
 
+        const normalizedStatus = String(status).trim().toLowerCase();
+        if (!ALLOWED_APPLICATION_STATUSES.includes(normalizedStatus)) {
+            return res.status(400).json({
+                message: 'Invalid application status.',
+                success: false
+            });
+        }
+
         // find the application by applicantion id
         const application = await Application.findOne({_id:applicationId});
         if(!application){
@@ -169,16 +182,99 @@ export const updateStatus = async (req,res) => {
             })
         };
 
+        if (normalizedStatus === 'reviewed') {
+            // Reviewing is a one-time action; once saved it cannot be undone.
+            if (application.reviewedAt) {
+                return res.status(200).json({
+                    message: "Application is already marked as reviewed.",
+                    success: true,
+                    status: application.status,
+                    reviewedAt: application.reviewedAt
+                });
+            }
+            application.reviewedAt = new Date();
+        }
+
         // update the status
-        application.status = status.toLowerCase();
+        application.status = normalizedStatus;
         await application.save();
 
         return res.status(200).json({
             message:"Status updated successfully.",
-            success:true
+            success:true,
+            status: application.status,
+            reviewedAt: application.reviewedAt || null
         });
 
     } catch (error) {
         console.log(error);
+        return res.status(500).json({
+            message: error.message || "Unable to update status.",
+            success: false
+        });
+    }
+}
+
+export const scheduleInterview = async (req, res) => {
+    try {
+        const applicationId = req.params.id;
+        const { scheduledAt, mode = 'Video Call', location = '', notes = '' } = req.body || {};
+
+        if (!scheduledAt) {
+            return res.status(400).json({
+                message: 'Interview date and time is required.',
+                success: false
+            });
+        }
+
+        const parsedDate = new Date(scheduledAt);
+        if (Number.isNaN(parsedDate.getTime())) {
+            return res.status(400).json({
+                message: 'Please provide a valid interview date and time.',
+                success: false
+            });
+        }
+
+        if (!ALLOWED_INTERVIEW_MODES.includes(mode)) {
+            return res.status(400).json({
+                message: 'Please select a valid interview mode.',
+                success: false
+            });
+        }
+
+        const application = await Application.findById(applicationId);
+        if (!application) {
+            return res.status(404).json({
+                message: 'Application not found.',
+                success: false
+            });
+        }
+
+        if (application.status !== 'shortlisted') {
+            return res.status(400).json({
+                message: 'Shortlist the candidate before scheduling an interview.',
+                success: false
+            });
+        }
+
+        application.interview = {
+            scheduledAt: parsedDate,
+            mode,
+            location: String(location || '').trim().slice(0, 300),
+            notes: String(notes || '').trim().slice(0, 1000)
+        };
+        await application.save();
+
+        return res.status(200).json({
+            message: 'Interview scheduled successfully.',
+            success: true,
+            interview: application.interview
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            message: error.message || 'Unable to schedule interview.',
+            success: false
+        });
     }
 }

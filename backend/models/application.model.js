@@ -11,6 +11,26 @@ const screeningAnswerSchema = new mongoose.Schema({
     }
 }, { _id: false });
 
+const interviewSchema = new mongoose.Schema({
+    scheduledAt: {
+        type: Date,
+        required: true
+    },
+    mode: {
+        type: String,
+        enum: ['Video Call', 'Phone Call', 'In Person'],
+        default: 'Video Call'
+    },
+    location: {
+        type: String,
+        default: ''
+    },
+    notes: {
+        type: String,
+        default: ''
+    }
+}, { _id: false });
+
 const applicationSchema = new mongoose.Schema({
     job:{
         type:mongoose.Schema.Types.ObjectId,
@@ -24,9 +44,18 @@ const applicationSchema = new mongoose.Schema({
     },
     status:{
         type:String,
-        enum:['pending', 'accepted', 'rejected'],
+        enum:['pending', 'reviewed', 'shortlisted', 'accepted', 'rejected', 'blocked'],
         default:'pending'
     },
-    screeningAnswers: [screeningAnswerSchema]
+    // Once an employer marks an application as reviewed, this timestamp stays set.
+    reviewedAt: {
+        type: Date,
+        default: null
+    },
+    screeningAnswers: [screeningAnswerSchema],
+    interview: {
+        type: interviewSchema,
+        default: null
+    }
 },{timestamps:true});
 export const Application  = mongoose.model("Application", applicationSchema);
