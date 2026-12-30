@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
     BadgeCheck,
     Briefcase,
@@ -168,6 +168,67 @@ const emptyJob = {
     screeningQuestions: [{ question: DEFAULT_QUESTION, required: true }],
 };
 
+const toDateInput = (value) => {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+
+const jobToForm = (job) => {
+    const opportunityType = OPPORTUNITY_TYPES.some((item) => item.value === job?.opportunityType)
+        ? job.opportunityType
+        : 'Job';
+    const workMode = WORK_MODES.some((item) => item.value === job?.workMode)
+        ? job.workMode
+        : 'In Office';
+    const completionTimeUnit = COMPLETION_TIME_UNITS.includes(job?.completionTimeUnit)
+        ? job.completionTimeUnit
+        : 'Days';
+    const freelanceBudgetUnit = BUDGET_UNITS.some((item) => item.value === job?.freelanceBudgetUnit)
+        ? job.freelanceBudgetUnit
+        : 'Hour';
+
+    return {
+        ...emptyJob,
+        opportunityType,
+        title: job?.title || '',
+        companyId: job?.company?._id || job?.company || '',
+        location: job?.location || '',
+        jobType: job?.jobType || (opportunityType === 'Freelance' ? 'Contract' : 'Full Time'),
+        workMode,
+        experience: job?.experienceLevel !== undefined && job?.experienceLevel !== null ? String(job.experienceLevel) : '0',
+        position: job?.position !== undefined && job?.position !== null ? String(job.position) : '1',
+        salaryLpa: job?.salary ? String(Number(job.salary) / 100000) : '',
+        incentive: job?.incentive || '',
+        description: job?.description || '',
+        responsibilities: job?.responsibilities || job?.description || '',
+        internshipStartType: job?.internshipStartType === 'Later' ? 'Later' : 'Immediately',
+        internshipStartFrom: toDateInput(job?.internshipStartFrom),
+        internshipStartTo: toDateInput(job?.internshipStartTo),
+        internshipDuration: job?.internshipDuration ? String(job.internshipDuration) : '3',
+        stipendType: job?.stipendType === 'Unpaid' ? 'Unpaid' : 'Paid',
+        stipend: job?.stipend ? String(job.stipend) : '',
+        freelanceCategory: job?.freelanceCategory || '',
+        scopeOfWork: job?.scopeOfWork || job?.description || '',
+        completionTime: job?.completionTime ? String(job.completionTime) : '',
+        completionTimeUnit,
+        freelanceBudget: job?.freelanceBudget ? String(job.freelanceBudget) : '',
+        freelanceBudgetUnit,
+        skills: Array.isArray(job?.skills) && job.skills.length > 0
+            ? job.skills
+            : (Array.isArray(job?.requirements) ? job.requirements : []),
+        candidatePreferences: Array.isArray(job?.candidatePreferences) ? job.candidatePreferences : [],
+        perks: Array.isArray(job?.perks) ? job.perks : [],
+        screeningQuestions: Array.isArray(job?.screeningQuestions) && job.screeningQuestions.length > 0
+            ? job.screeningQuestions.map((item) => ({
+                question: item?.question || '',
+                required: item?.required !== false,
+            }))
+            : [{ question: DEFAULT_QUESTION, required: true }],
+    };
+};
+
 const RequiredMark = () => <span className="text-accent" aria-hidden="true"> *</span>;
 
 const FormSection = ({ icon: Icon, title, description, badge, children }) => (
@@ -197,10 +258,14 @@ FormSection.propTypes = {
 };
 
 const EmployerPostJob = () => {
+    const [searchParams] = useSearchParams();
+    const editingJobId = searchParams.get('edit') || '';
+    const isEditing = Boolean(editingJobId);
     const [input, setInput] = useState(emptyJob);
     const [companies, setCompanies] = useState([]);
     const [loading, setLoading] = useState(false);
     const [isLoadingCompanies, setIsLoadingCompanies] = useState(true);
+    const [isLoadingJob, setIsLoadingJob] = useState(isEditing);
     const navigate = useNavigate();
     const api = useApi();
 
@@ -214,7 +279,7 @@ const EmployerPostJob = () => {
                 if (cancelled) return;
                 const nextCompanies = res.data?.success && Array.isArray(res.data.companies) ? res.data.companies : [];
                 setCompanies(nextCompanies);
-                if (nextCompanies.length > 0) {
+                if (!editingJobId && nextCompanies.length > 0) {
                     setInput((current) => ({ ...current, companyId: current.companyId || nextCompanies[0]._id }));
                 }
             } catch (error) {
@@ -226,7 +291,40 @@ const EmployerPostJob = () => {
 
         fetchCompanies();
         return () => { cancelled = true; };
-    }, [api]);
+    }, [api, editingJobId]);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const fetchJob = async () => {
+            if (!editingJobId) {
+                setInput(emptyJob);
+                setIsLoadingJob(false);
+                return;
+            }
+            try {
+                setInput(emptyJob);
+                setIsLoadingJob(true);
+                const res = await api.get(`${JOB_API_END_POINT}/get/${editingJobId}`);
+                if (cancelled) return;
+                const job = res.data?.job;
+                if (!res.data?.success || !job) {
+                    throw new Error(res.data?.message || 'Unable to load job details.');
+                }
+                setInput(jobToForm(job));
+            } catch (error) {
+                if (!cancelled) {
+                    toast.error(error.message || 'Unable to load job details.');
+                    navigate('/employer/jobs');
+                }
+            } finally {
+                if (!cancelled) setIsLoadingJob(false);
+            }
+        };
+
+        fetchJob();
+        return () => { cancelled = true; };
+    }, [api, editingJobId, navigate]);
 
     const setField = (name, value) => {
         setInput((current) => ({ ...current, [name]: value }));
@@ -431,15 +529,19 @@ const EmployerPostJob = () => {
                 payload.experience = Number(input.experience);
             }
 
-            const res = await api.post(`${JOB_API_END_POINT}/post`, payload);
+            const res = isEditing
+                ? await api.put(`${JOB_API_END_POINT}/update/${editingJobId}`, payload)
+                : await api.post(`${JOB_API_END_POINT}/post`, payload);
             if (res.data.success) {
-                toast.success(res.data.message || (isInternship ? 'Internship posted.' : isFreelance ? 'Freelance job posted.' : 'Job posted.'));
+                toast.success(res.data.message || (isEditing
+                    ? 'Job updated.'
+                    : isInternship ? 'Internship posted.' : isFreelance ? 'Freelance job posted.' : 'Job posted.'));
                 navigate('/employer/jobs');
             } else {
-                toast.error(res.data.message || 'Failed to post job');
+                toast.error(res.data.message || (isEditing ? 'Failed to update job' : 'Failed to post job'));
             }
         } catch (error) {
-            toast.error(error.message || 'Failed to post job');
+            toast.error(error.message || (isEditing ? 'Failed to update job' : 'Failed to post job'));
         } finally {
             setLoading(false);
         }
@@ -480,13 +582,24 @@ const EmployerPostJob = () => {
             <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
                 <section className="mb-7">
                     <p className="text-sm font-semibold text-primary">Employer hiring</p>
-                    <h1 className="mt-1 text-3xl font-bold tracking-tight">Post Job, Internship or Freelance job</h1>
+                    <h1 className="mt-1 text-3xl font-bold tracking-tight">
+                        {isEditing ? 'Edit a job' : 'Post a job'}
+                    </h1>
                     <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-                        Share the role, pay and perks, and add up to 5 screening questions to find the right candidates faster.
+                        {isEditing
+                            ? 'Update the role details, pay, perks, and screening questions, then save your changes.'
+                            : 'Share the role, pay and perks, and add up to 5 screening questions to find the right candidates faster.'}
                     </p>
                 </section>
 
-                <form onSubmit={submitHandler} noValidate>
+                {isLoadingJob ? (
+                    <div className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-card p-12 text-sm text-muted-foreground" role="status">
+                        <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                        Loading job details…
+                    </div>
+                ) : null}
+
+                <form onSubmit={submitHandler} noValidate className={isLoadingJob ? 'hidden' : undefined}>
                     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
                         <div className="space-y-5">
                             {/* 1. Opportunity type */}
@@ -1228,11 +1341,15 @@ const EmployerPostJob = () => {
 
                             <Button
                                 type="submit"
-                                disabled={loading || isLoadingCompanies || companies.length === 0}
+                                disabled={loading || isLoadingCompanies || isLoadingJob || companies.length === 0}
                                 className="h-11 w-full rounded-xl font-semibold hover:!bg-primary/90"
                             >
-                                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                                {loading ? 'Publishing…' : 'Publish job'}
+                                {loading || isLoadingJob ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                                {isLoadingJob
+                                    ? 'Loading job details…'
+                                    : loading
+                                        ? (isEditing ? 'Updating…' : 'Publishing…')
+                                        : (isEditing ? 'Update job' : 'Publish job')}
                             </Button>
 
                             {companies.length === 0 && !isLoadingCompanies ? (

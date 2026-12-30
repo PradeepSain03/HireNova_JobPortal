@@ -12,11 +12,14 @@ import {
     ClipboardList,
     Loader2,
     MapPin,
+    Pencil,
     Plus,
     Search,
     Users,
     X,
+    XCircle,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -89,6 +92,7 @@ const EmployerJobs = () => {
     const [typeFilter, setTypeFilter] = useState('All');
     const [page, setPage] = useState(1);
     const [refreshKey, setRefreshKey] = useState(0);
+    const [closingJobId, setClosingJobId] = useState('');
 
     const searchTooShort = searchInput.trim().length > 0 && searchInput.trim().length < MIN_SEARCH_CHARS;
     const hasActiveFilters = Boolean(debouncedSearch) || typeFilter !== 'All';
@@ -195,6 +199,28 @@ const EmployerJobs = () => {
 
     const handleRetry = () => {
         setRefreshKey((key) => key + 1);
+    };
+
+    const handleCloseJob = async (job) => {
+        if (!job?._id || job.isClosed || closingJobId) return;
+        const confirmed = window.confirm(`Close "${job.title || 'this job'}"? Jobseekers will no longer see this job.`);
+        if (!confirmed) return;
+
+        try {
+            setClosingJobId(job._id);
+            const res = await api.patch(`${JOB_API_END_POINT}/${job._id}/close`);
+            if (!res.data?.success) throw new Error(res.data?.message || 'Unable to close job.');
+            setJobs((current) => current.map((item) => (
+                item._id === job._id
+                    ? { ...item, isClosed: true, closedAt: res.data.job?.closedAt || new Date().toISOString() }
+                    : item
+            )));
+            toast.success(res.data.message || 'Job closed successfully.');
+        } catch (closeError) {
+            toast.error(closeError.message || 'Unable to close job.');
+        } finally {
+            setClosingJobId('');
+        }
     };
 
     const changePage = (nextPage) => {
@@ -402,7 +428,7 @@ const EmployerJobs = () => {
                         <div className={cn('transition-opacity', isLoading && 'opacity-60')} aria-busy={isLoading}>
                             <div className="mt-5 hidden overflow-hidden rounded-2xl border border-border bg-card shadow-sm md:block">
                                 <div className="overflow-x-auto">
-                                    <table className="w-full min-w-[920px] border-collapse text-left text-sm">
+                                    <table className="w-full min-w-[1020px] border-collapse text-left text-sm">
                                         <thead className="border-b border-border bg-muted/50 text-[11px] uppercase tracking-wider text-muted-foreground">
                                             <tr>
                                                 <th scope="col" className="px-5 py-3.5 font-semibold">Role</th>
@@ -410,6 +436,7 @@ const EmployerJobs = () => {
                                                 <th scope="col" className="px-5 py-3.5 font-semibold">Type</th>
                                                 <th scope="col" className="px-5 py-3.5 font-semibold">Applicants</th>
                                                 <th scope="col" className="px-5 py-3.5 font-semibold">Posted</th>
+                                                <th scope="col" className="px-5 py-3.5 font-semibold">Status</th>
                                                 <th scope="col" className="px-5 py-3.5 text-right font-semibold">Action</th>
                                             </tr>
                                         </thead>
@@ -468,13 +495,64 @@ const EmployerJobs = () => {
                                                                 {formatDate(job.createdAt)}
                                                             </span>
                                                         </td>
-                                                        <td className="px-5 py-4 text-right">
-                                                            <Button asChild size="sm" variant="outline" className="gap-1.5">
-                                                                <Link to={`/employer/jobs/${job._id}/applicants`}>
-                                                                    View applicants
-                                                                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                                                                </Link>
-                                                            </Button>
+                                                        <td className="px-5 py-4">
+                                                            <span
+                                                                className={cn(
+                                                                    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold',
+                                                                    job.isClosed
+                                                                        ? 'bg-destructive/10 text-destructive'
+                                                                        : 'bg-success/10 text-success',
+                                                                )}
+                                                            >
+                                                                <span
+                                                                    className={cn(
+                                                                        'h-1.5 w-1.5 rounded-full',
+                                                                        job.isClosed ? 'bg-destructive' : 'bg-success',
+                                                                    )}
+                                                                    aria-hidden="true"
+                                                                />
+                                                                {job.isClosed ? 'Closed' : 'Active'}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-5 py-4">
+                                                            <div className="flex items-center justify-end gap-1.5">
+                                                                <Button
+                                                                    asChild
+                                                                    size="icon"
+                                                                    variant="outline"
+                                                                    className="h-8 w-8"
+                                                                    title="Edit job"
+                                                                >
+                                                                    <Link
+                                                                        to={`/employer/post-job?edit=${job._id}`}
+                                                                        aria-label={`Edit ${job.title || 'job'}`}
+                                                                    >
+                                                                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                    </Link>
+                                                                </Button>
+                                                                <Button
+                                                                    type="button"
+                                                                    size="icon"
+                                                                    variant="outline"
+                                                                    className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                                    title={job.isClosed ? 'Job closed' : 'Close job'}
+                                                                    aria-label={job.isClosed ? `${job.title || 'Job'} is closed` : `Close ${job.title || 'job'}`}
+                                                                    disabled={Boolean(job.isClosed) || closingJobId === job._id}
+                                                                    onClick={() => handleCloseJob(job)}
+                                                                >
+                                                                    {closingJobId === job._id ? (
+                                                                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                                                    ) : (
+                                                                        <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                    )}
+                                                                </Button>
+                                                                <Button asChild size="sm" variant="outline" className="gap-1.5">
+                                                                    <Link to={`/employer/jobs/${job._id}/applicants`}>
+                                                                        View applicants
+                                                                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                    </Link>
+                                                                </Button>
+                                                            </div>
                                                         </td>
                                                     </tr>
                                                 );
@@ -495,7 +573,14 @@ const EmployerJobs = () => {
                                             <div className="flex items-start gap-3">
                                                 <JobAvatar job={job} />
                                                 <div className="min-w-0 flex-1">
-                                                    <h2 className="truncate font-semibold text-foreground">{job.title}</h2>
+                                                    <div className="flex min-w-0 items-center gap-2">
+                                                        <h2 className="truncate font-semibold text-foreground">{job.title}</h2>
+                                                        {job.isClosed ? (
+                                                            <span className="shrink-0 rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-destructive">
+                                                                Closed
+                                                            </span>
+                                                        ) : null}
+                                                    </div>
                                                     <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
                                                         <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                                                         {job.company?.name || 'Company'}
@@ -538,12 +623,44 @@ const EmployerJobs = () => {
                                                     <Users className="h-3.5 w-3.5" aria-hidden="true" />
                                                     {applicantCount} {applicantCount === 1 ? 'applicant' : 'applicants'}
                                                 </span>
-                                                <Button asChild size="sm" variant="outline" className="gap-1.5">
-                                                    <Link to={`/employer/jobs/${job._id}/applicants`}>
-                                                        View applicants
-                                                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                                                    </Link>
-                                                </Button>
+                                                <div className="flex items-center gap-1.5">
+                                                    <Button
+                                                        asChild
+                                                        size="icon"
+                                                        variant="outline"
+                                                        className="h-8 w-8"
+                                                        title="Edit job"
+                                                    >
+                                                        <Link
+                                                            to={`/employer/post-job?edit=${job._id}`}
+                                                            aria-label={`Edit ${job.title || 'job'}`}
+                                                        >
+                                                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        </Link>
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        size="icon"
+                                                        variant="outline"
+                                                        className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                        title={job.isClosed ? 'Job closed' : 'Close job'}
+                                                        aria-label={job.isClosed ? `${job.title || 'Job'} is closed` : `Close ${job.title || 'job'}`}
+                                                        disabled={Boolean(job.isClosed) || closingJobId === job._id}
+                                                        onClick={() => handleCloseJob(job)}
+                                                    >
+                                                        {closingJobId === job._id ? (
+                                                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                                        ) : (
+                                                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        )}
+                                                    </Button>
+                                                    <Button asChild size="sm" variant="outline" className="gap-1.5">
+                                                        <Link to={`/employer/jobs/${job._id}/applicants`}>
+                                                            View applicants
+                                                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        </Link>
+                                                    </Button>
+                                                </div>
                                             </div>
                                         </article>
                                     );

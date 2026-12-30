@@ -138,6 +138,14 @@ const jobSchema = new mongoose.Schema({
         ref: 'User',
         required: true
     },
+    isClosed: {
+        type: Boolean,
+        default: false
+    },
+    closedAt: {
+        type: Date,
+        default: null
+    },
     applications: [
         {
             type: mongoose.Schema.Types.ObjectId,

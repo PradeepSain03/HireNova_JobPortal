@@ -352,6 +352,267 @@ export const postJob = async (req, res) => {
         });
     }
 }
+const buildJobPayload = (body = {}, userId) => {
+    const {
+        title, description, responsibilities, requirements, skills, salary, location,
+        jobType, experience, position, companyId, opportunityType, workMode,
+        incentive, perks, candidatePreferences, screeningQuestions,
+        internshipStartType, internshipStartFrom, internshipStartTo,
+        internshipDuration, stipendType, stipend,
+        freelanceCategory, scopeOfWork, completionTime, completionTimeUnit,
+        freelanceBudget, freelanceBudgetUnit,
+    } = body;
+
+    const normalizedOpportunityType = normalizeOption(opportunityType, OPPORTUNITY_TYPES, "Job");
+    if (normalizedOpportunityType === null) {
+        return { error: `Opportunity type must be one of: ${OPPORTUNITY_TYPES.join(", ")}.` };
+    }
+    const normalizedWorkMode = normalizeOption(workMode, WORK_MODES, "In Office");
+    if (normalizedWorkMode === null) {
+        return { error: `Work mode must be one of: ${WORK_MODES.join(", ")}.` };
+    }
+
+    const cleanTitle = typeof title === "string" ? title.trim().slice(0, 150) : "";
+    const cleanLocation = typeof location === "string" ? location.trim().slice(0, 150) : "";
+    const skillList = toStringArray(skills !== undefined && skills !== null ? skills : requirements);
+    const numericPosition = Number(position);
+
+    if (!cleanTitle || skillList.length === 0 || !cleanLocation || !companyId) {
+        return { error: "Something is missing. Please fill all required fields." };
+    }
+    if (!Number.isInteger(numericPosition) || numericPosition < 1) {
+        return { error: "Number of openings must be at least 1." };
+    }
+
+    const parsedQuestions = parseScreeningQuestions(screeningQuestions);
+    if (parsedQuestions.error) return { error: parsedQuestions.error };
+
+    const baseJob = {
+        title: cleanTitle,
+        requirements: skillList,
+        skills: skillList,
+        incentive: typeof incentive === "string" ? incentive.trim().slice(0, 200) : "",
+        perks: toStringArray(perks),
+        candidatePreferences: toStringArray(candidatePreferences, { maxItems: 15, maxLength: 100 }),
+        location: cleanLocation,
+        opportunityType: normalizedOpportunityType,
+        workMode: normalizedWorkMode,
+        position: numericPosition,
+        screeningQuestions: parsedQuestions.questions,
+        company: companyId,
+        created_by: userId,
+    };
+
+    if (normalizedOpportunityType === "Internship") {
+        const cleanResponsibilitiesSource = typeof responsibilities === "string" && responsibilities.trim()
+            ? responsibilities
+            : description;
+        const cleanResponsibilities = typeof cleanResponsibilitiesSource === "string"
+            ? cleanResponsibilitiesSource.trim().slice(0, MAX_DESCRIPTION_LENGTH)
+            : "";
+        if (!cleanResponsibilities) {
+            return { error: "Please add the intern's responsibilities." };
+        }
+
+        const normalizedInternshipType = normalizeJobType(jobType);
+        if (!INTERNSHIP_JOB_TYPES.includes(normalizedInternshipType)) {
+            return { error: `Internship type must be one of: ${INTERNSHIP_JOB_TYPES.join(", ")}.` };
+        }
+
+        const parsedStart = parseStartWindow(internshipStartType, internshipStartFrom, internshipStartTo);
+        if (parsedStart.error) return { error: parsedStart.error };
+
+        const numericDuration = Number(internshipDuration);
+        if (!Number.isInteger(numericDuration) || numericDuration < 1 || numericDuration > 6) {
+            return { error: "Internship duration must be between 1 and 6 months." };
+        }
+
+        const normalizedStipendType = normalizeOption(stipendType, STIPEND_TYPES, "Unpaid");
+        if (normalizedStipendType === null) {
+            return { error: `Stipend type must be one of: ${STIPEND_TYPES.join(", ")}.` };
+        }
+
+        let numericStipend = 0;
+        if (normalizedStipendType === "Paid") {
+            numericStipend = Number(stipend);
+            if (!Number.isFinite(numericStipend) || numericStipend <= 0) {
+                return { error: "Please enter a valid fixed monthly stipend." };
+            }
+            numericStipend = Math.round(numericStipend);
+        }
+
+        return {
+            normalizedOpportunityType,
+            jobPayload: {
+                ...baseJob,
+                description: cleanResponsibilities,
+                responsibilities: cleanResponsibilities,
+                jobType: normalizedInternshipType,
+                experienceLevel: 0,
+                salary: numericStipend * 12,
+                internshipStartType: parsedStart.startType,
+                internshipStartFrom: parsedStart.startFrom,
+                internshipStartTo: parsedStart.startTo,
+                internshipDuration: numericDuration,
+                stipendType: normalizedStipendType,
+                stipend: numericStipend,
+            },
+        };
+    }
+
+    if (normalizedOpportunityType === "Freelance") {
+        const cleanScopeSource = typeof scopeOfWork === "string" && scopeOfWork.trim() ? scopeOfWork : description;
+        const cleanScope = typeof cleanScopeSource === "string"
+            ? cleanScopeSource.trim().slice(0, MAX_DESCRIPTION_LENGTH)
+            : "";
+        if (!cleanScope) return { error: "Please add the scope of work." };
+
+        const cleanCategory = typeof freelanceCategory === "string" ? freelanceCategory.trim().slice(0, 100) : "";
+        if (!cleanCategory) {
+            return { error: "Please select or enter a freelance job category." };
+        }
+
+        const numericCompletionTime = Number(completionTime);
+        if (!Number.isFinite(numericCompletionTime) || numericCompletionTime <= 0) {
+            return { error: "Please enter a valid job completion time." };
+        }
+        const normalizedCompletionUnit = normalizeCompletionUnit(completionTimeUnit);
+        if (!normalizedCompletionUnit) {
+            return { error: "Completion time unit must be Hours, Days or Weeks." };
+        }
+
+        const numericBudget = Number(freelanceBudget);
+        if (!Number.isFinite(numericBudget) || numericBudget <= 0) {
+            return { error: "Please enter a valid freelance job budget." };
+        }
+        const normalizedBudgetUnit = normalizeBudgetUnit(freelanceBudgetUnit);
+        if (!normalizedBudgetUnit) {
+            return { error: "Budget unit must be per Hour, Day or Week." };
+        }
+
+        const parsedStart = parseStartWindow(internshipStartType, internshipStartFrom, internshipStartTo);
+        if (parsedStart.error) return { error: parsedStart.error };
+
+        return {
+            normalizedOpportunityType,
+            jobPayload: {
+                ...baseJob,
+                description: cleanScope,
+                scopeOfWork: cleanScope,
+                responsibilities: "",
+                freelanceCategory: cleanCategory,
+                completionTime: Math.round(numericCompletionTime * 100) / 100,
+                completionTimeUnit: normalizedCompletionUnit,
+                freelanceBudget: Math.round(numericBudget * 100) / 100,
+                freelanceBudgetUnit: normalizedBudgetUnit,
+                jobType: "Contract",
+                experienceLevel: 0,
+                salary: 0,
+                internshipStartType: parsedStart.startType,
+                internshipStartFrom: parsedStart.startFrom,
+                internshipStartTo: parsedStart.startTo,
+                stipend: 0,
+            },
+        };
+    }
+
+    const cleanDescription = typeof description === "string" ? description.trim().slice(0, MAX_DESCRIPTION_LENGTH) : "";
+    if (!cleanDescription) return { error: "Please add the job description." };
+
+    const numericSalary = Number(salary);
+    if (!Number.isFinite(numericSalary) || numericSalary < 0) {
+        return { error: "Please provide a valid CTC." };
+    }
+    const numericExperience = Number(experience);
+    if (!Number.isFinite(numericExperience) || numericExperience < 0) {
+        return { error: "Please provide valid minimum experience." };
+    }
+    const normalizedJobType = normalizeJobType(jobType);
+    if (!normalizedJobType) return { error: "Please select a job type." };
+
+    return {
+        normalizedOpportunityType,
+        jobPayload: {
+            ...baseJob,
+            description: cleanDescription,
+            responsibilities: "",
+            salary: numericSalary,
+            jobType: normalizedJobType,
+            experienceLevel: numericExperience,
+            stipend: 0,
+        },
+    };
+};
+
+export const updateJob = async (req, res) => {
+    try {
+        const job = await Job.findOne({ _id: req.params.id, created_by: req.id });
+        if (!job) {
+            return res.status(404).json({
+                message: "Job not found.",
+                success: false,
+            });
+        }
+
+        const built = buildJobPayload(req.body || {}, req.id);
+        if (built.error) {
+            return res.status(400).json({
+                message: built.error,
+                success: false,
+            });
+        }
+
+        Object.assign(job, built.jobPayload);
+        await job.save();
+
+        return res.status(200).json({
+            message: "Job updated successfully.",
+            success: true,
+            job,
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            message: error.message || "Failed to update job.",
+            success: false,
+        });
+    }
+};
+
+export const closeJob = async (req, res) => {
+    try {
+        const job = await Job.findOne({ _id: req.params.id, created_by: req.id });
+        if (!job) {
+            return res.status(404).json({
+                message: "Job not found.",
+                success: false,
+            });
+        }
+        if (job.isClosed) {
+            return res.status(400).json({
+                message: "This job is already closed.",
+                success: false,
+            });
+        }
+
+        job.isClosed = true;
+        job.closedAt = new Date();
+        await job.save();
+
+        return res.status(200).json({
+            message: "Job closed successfully.",
+            success: true,
+            job,
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            message: error.message || "Failed to close job.",
+            success: false,
+        });
+    }
+};
+
 /* ------------------------------- helpers -------------------------------- */
 
 const JOBS_PAGE_SIZE = 9;
@@ -427,7 +688,7 @@ const buildJobQuery = (filters = {}) => {
     const queryFilters = typeof filters === "string"
         ? { keyword: filters }
         : (filters || {});
-    const query = {};
+    const query = { isClosed: { $ne: true } };
     const conditions = [];
 
     /* Profile / keyword search: one OR group per selected profile. */
