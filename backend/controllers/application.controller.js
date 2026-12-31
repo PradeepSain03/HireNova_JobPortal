@@ -1,5 +1,6 @@
 import { Application } from "../models/application.model.js";
 import { Job } from "../models/job.model.js";
+import { JobView } from "../models/jobView.model.js";
 import { User } from "../models/user.model.js";
 import { getProfileCompletion } from "../utils/profileCompletion.js";
 
@@ -278,3 +279,257 @@ export const scheduleInterview = async (req, res) => {
         });
     }
 }
+
+/* --------------------------- employer dashboard --------------------------- */
+
+const INTERVIEW_CANDIDATE_POPULATE = [
+    {
+        path: 'applicant',
+        select: 'fullname lastName email profile.profilePhoto profile.designation',
+    },
+    {
+        path: 'job',
+        select: 'title',
+    },
+];
+
+const getEmployerJobIds = async (employerId) => {
+    const jobs = await Job.find({ created_by: employerId }).select('_id isClosed').lean();
+    return {
+        jobs,
+        jobIds: jobs.map((job) => job._id),
+    };
+};
+
+export const getEmployerDashboard = async (req, res) => {
+    try {
+        const employerId = req.id;
+        const { jobs, jobIds } = await getEmployerJobIds(employerId);
+
+        const activeJobs = jobs.filter((job) => !job.isClosed).length;
+
+        if (jobIds.length === 0) {
+            return res.status(200).json({
+                success: true,
+                stats: {
+                    activeJobs,
+                    totalCandidates: 0,
+                    selected: 0,
+                    hired: 0,
+                },
+                totalInterviews: 0,
+                interviewCandidates: [],
+            });
+        }
+
+        const interviewQuery = {
+            job: { $in: jobIds },
+            'interview.scheduledAt': { $ne: null },
+        };
+
+        const [totalCandidates, selected, hired, totalInterviews, interviewCandidates] = await Promise.all([
+            Application.countDocuments({ job: { $in: jobIds } }),
+            // Selected includes candidates who are shortlisted or already hired.
+            Application.countDocuments({ job: { $in: jobIds }, status: { $in: ['shortlisted', 'accepted'] } }),
+            Application.countDocuments({ job: { $in: jobIds }, status: 'accepted' }),
+            Application.countDocuments(interviewQuery),
+            Application.find(interviewQuery)
+                .sort({ 'interview.scheduledAt': 1 })
+                .limit(5)
+                .populate(INTERVIEW_CANDIDATE_POPULATE)
+                .lean(),
+        ]);
+
+        return res.status(200).json({
+            success: true,
+            stats: {
+                activeJobs,
+                totalCandidates,
+                selected,
+                hired,
+            },
+            totalInterviews,
+            interviewCandidates,
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            message: error.message || 'Unable to load employer dashboard.',
+            success: false,
+        });
+    }
+};
+
+const STATISTICS_RANGES = ['week', 'month', 'year'];
+
+const startOfLocalDay = (date) => {
+    const value = new Date(date);
+    value.setHours(0, 0, 0, 0);
+    return value;
+};
+
+const addDays = (date, days) => {
+    const value = new Date(date);
+    value.setDate(value.getDate() + days);
+    return value;
+};
+
+const buildStatisticsBuckets = (range) => {
+    const today = startOfLocalDay(new Date());
+    const buckets = [];
+
+    if (range === 'month') {
+        // Last 4 weeks, oldest first.
+        for (let index = 3; index >= 0; index -= 1) {
+            const start = addDays(today, -(index * 7 + 6));
+            const end = addDays(start, 7);
+            buckets.push({
+                label: start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                start,
+                end,
+                jobViews: 0,
+                jobApplied: 0,
+            });
+        }
+        return buckets;
+    }
+
+    if (range === 'year') {
+        // Last 12 months, oldest first.
+        for (let index = 11; index >= 0; index -= 1) {
+            const start = new Date(today.getFullYear(), today.getMonth() - index, 1);
+            const end = new Date(today.getFullYear(), today.getMonth() - index + 1, 1);
+            buckets.push({
+                label: start.toLocaleDateString('en-US', { month: 'short' }),
+                start,
+                end,
+                jobViews: 0,
+                jobApplied: 0,
+            });
+        }
+        return buckets;
+    }
+
+    // Default 'week': last 7 days, oldest first.
+    for (let index = 6; index >= 0; index -= 1) {
+        const start = addDays(today, -index);
+        const end = addDays(start, 1);
+        buckets.push({
+            label: start.toLocaleDateString('en-US', { weekday: 'short' }),
+            start,
+            end,
+            jobViews: 0,
+            jobApplied: 0,
+        });
+    }
+    return buckets;
+};
+
+const findBucket = (buckets, dateValue) => {
+    const timestamp = new Date(dateValue).getTime();
+    if (Number.isNaN(timestamp)) return null;
+    return buckets.find((bucket) => (
+        timestamp >= bucket.start.getTime() && timestamp < bucket.end.getTime()
+    )) || null;
+};
+
+export const getEmployerJobStatistics = async (req, res) => {
+    try {
+        const employerId = req.id;
+        const requestedRange = typeof req.query.range === 'string'
+            ? req.query.range.trim().toLowerCase()
+            : 'week';
+        const range = STATISTICS_RANGES.includes(requestedRange) ? requestedRange : 'week';
+
+        const { jobIds } = await getEmployerJobIds(employerId);
+        const buckets = buildStatisticsBuckets(range);
+
+        if (jobIds.length === 0) {
+            return res.status(200).json({
+                success: true,
+                range,
+                buckets: buckets.map(({ label, jobViews, jobApplied }) => ({ label, jobViews, jobApplied })),
+                totals: { jobViews: 0, jobApplied: 0 },
+            });
+        }
+
+        const rangeStart = buckets[0].start;
+        const rangeEnd = buckets[buckets.length - 1].end;
+
+        const [applications, views] = await Promise.all([
+            Application.find({
+                job: { $in: jobIds },
+                createdAt: { $gte: rangeStart, $lt: rangeEnd },
+            }).select('createdAt').lean(),
+            JobView.find({
+                job: { $in: jobIds },
+                createdAt: { $gte: rangeStart, $lt: rangeEnd },
+            }).select('createdAt').lean(),
+        ]);
+
+        applications.forEach((application) => {
+            const bucket = findBucket(buckets, application.createdAt);
+            if (bucket) bucket.jobApplied += 1;
+        });
+        views.forEach((view) => {
+            const bucket = findBucket(buckets, view.createdAt);
+            if (bucket) bucket.jobViews += 1;
+        });
+
+        const totals = buckets.reduce(
+            (result, bucket) => ({
+                jobViews: result.jobViews + bucket.jobViews,
+                jobApplied: result.jobApplied + bucket.jobApplied,
+            }),
+            { jobViews: 0, jobApplied: 0 },
+        );
+
+        return res.status(200).json({
+            success: true,
+            range,
+            buckets: buckets.map(({ label, jobViews, jobApplied }) => ({ label, jobViews, jobApplied })),
+            totals,
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            message: error.message || 'Unable to load job statistics.',
+            success: false,
+        });
+    }
+};
+
+export const getEmployerInterviews = async (req, res) => {
+    try {
+        const employerId = req.id;
+        const { jobIds } = await getEmployerJobIds(employerId);
+
+        if (jobIds.length === 0) {
+            return res.status(200).json({
+                success: true,
+                total: 0,
+                candidates: [],
+            });
+        }
+
+        const candidates = await Application.find({
+            job: { $in: jobIds },
+            'interview.scheduledAt': { $ne: null },
+        })
+            .sort({ 'interview.scheduledAt': 1 })
+            .populate(INTERVIEW_CANDIDATE_POPULATE)
+            .lean();
+
+        return res.status(200).json({
+            success: true,
+            total: candidates.length,
+            candidates,
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            message: error.message || 'Unable to load interview candidates.',
+            success: false,
+        });
+    }
+};

@@ -6,6 +6,7 @@ import {
     DEFAULT_SCREENING_QUESTION,
 } from "../models/job.model.js";
 import { Company } from "../models/company.model.js";
+import { JobView } from "../models/jobView.model.js";
 
 const MAX_LIST_ITEMS = 30;
 const MAX_LIST_ITEM_LENGTH = 80;
@@ -899,6 +900,13 @@ export const getJobById = async (req, res) => {
                 success: false
             })
         };
+
+        // Track a view so employer dashboard "Job Statistics" can chart views over time.
+        // Tracking failures must never break the job detail response.
+        JobView.create({ job: job._id }).catch((viewError) => {
+            console.log("Failed to record job view:", viewError?.message || viewError);
+        });
+
         return res.status(200).json({ job, success: true });
     } catch (error) {
         console.log(error);

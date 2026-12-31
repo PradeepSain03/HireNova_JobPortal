@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
     ArrowLeft,
+    BadgeCheck,
     Ban,
     Briefcase,
     CalendarClock,
@@ -44,6 +45,7 @@ const STATUS_BADGE_STYLES = {
 
 const CANDIDATE_ACTIONS = [
     { label: 'Shortlist', value: 'shortlisted', variant: 'default', icon: UserCheck },
+    { label: 'Mark as Hired', value: 'accepted', variant: 'default', icon: BadgeCheck },
     { label: 'Reject', value: 'rejected', variant: 'outline', icon: XCircle },
     { label: 'Block', value: 'blocked', variant: 'destructive', icon: Ban },
     { label: 'Mark as Reviewed', value: 'reviewed', variant: 'outline', icon: CheckCircle2 },
@@ -264,6 +266,8 @@ DetailSection.defaultProps = {
 
 const EmployerApplicants = () => {
     const params = useParams();
+    const [searchParams] = useSearchParams();
+    const applicationParam = searchParams.get('application') || '';
     const api = useApi();
     const [applicants, setApplicants] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -338,6 +342,14 @@ const EmployerApplicants = () => {
     useEffect(() => {
         setCurrentPage(1);
     }, [searchQuery, statusFilter, experienceFilter, sortBy]);
+
+    // Open the candidate details dialog when navigated with ?application=<id>.
+    useEffect(() => {
+        if (!applicationParam) return;
+        if (!applications.some((item) => item._id === applicationParam)) return;
+        setDialogView('details');
+        setSelectedApplicationId(applicationParam);
+    }, [applicationParam, applications]);
 
     const clearFilters = () => {
         setSearchQuery('');
@@ -638,6 +650,7 @@ const EmployerApplicants = () => {
                     <div className="flex flex-wrap items-center gap-2">
                         {CANDIDATE_ACTIONS.map((action) => {
                             if (status === 'shortlisted' && action.value === 'rejected') return null;
+                            if (action.value === 'accepted' && !['shortlisted', 'accepted'].includes(status)) return null;
                             const Icon = action.icon;
                             const isCurrentStatus = status === action.value;
                             const isReviewLocked = action.value === 'reviewed' && reviewed;
