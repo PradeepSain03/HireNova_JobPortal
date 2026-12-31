@@ -252,7 +252,7 @@
   .ring-warning { --tw-ring-color: hsl(var(--warning)); }
 
   /* modal scrim */
-  .bg-scrim { background-color: hsl(var(--foreground) / 0.8); }
+  .bg-scrim { background-color: hsla(0, 0%, 6%, 0.95); }
 
   /* CTA banner */
   .bg-cta { background-color: hsl(var(--cta)); }

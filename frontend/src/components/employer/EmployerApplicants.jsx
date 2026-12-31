@@ -1019,7 +1019,7 @@ const EmployerApplicants = () => {
                 )}
             </main>
 
-            <Dialog open={Boolean(selectedApplication)} onOpenChange={handleDialogOpenChange}>
+            <Dialog open={Boolean(selectedApplication)} onOpenChange={handleDialogOpenChange} className>
                 <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
                     {selectedApplication ? (
                         dialogView === 'schedule' ? (
