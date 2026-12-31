@@ -294,7 +294,7 @@ const INTERVIEW_CANDIDATE_POPULATE = [
 ];
 
 const getEmployerJobIds = async (employerId) => {
-    const jobs = await Job.find({ created_by: employerId }).select('_id isClosed').lean();
+    const jobs = await Job.find({ created_by: employerId }).select('_id title location isClosed').lean();
     return {
         jobs,
         jobIds: jobs.map((job) => job._id),
@@ -441,7 +441,7 @@ export const getEmployerJobStatistics = async (req, res) => {
             : 'week';
         const range = STATISTICS_RANGES.includes(requestedRange) ? requestedRange : 'week';
 
-        const { jobIds } = await getEmployerJobIds(employerId);
+        const { jobs, jobIds } = await getEmployerJobIds(employerId);
         const buckets = buildStatisticsBuckets(range);
 
         if (jobIds.length === 0) {
@@ -450,13 +450,14 @@ export const getEmployerJobStatistics = async (req, res) => {
                 range,
                 buckets: buckets.map(({ label, jobViews, jobApplied }) => ({ label, jobViews, jobApplied })),
                 totals: { jobViews: 0, jobApplied: 0 },
+                topJobs: [],
             });
         }
 
         const rangeStart = buckets[0].start;
         const rangeEnd = buckets[buckets.length - 1].end;
 
-        const [applications, views] = await Promise.all([
+        const [applications, views, applicationCounts, viewCounts] = await Promise.all([
             Application.find({
                 job: { $in: jobIds },
                 createdAt: { $gte: rangeStart, $lt: rangeEnd },
@@ -465,6 +466,14 @@ export const getEmployerJobStatistics = async (req, res) => {
                 job: { $in: jobIds },
                 createdAt: { $gte: rangeStart, $lt: rangeEnd },
             }).select('createdAt').lean(),
+            Application.aggregate([
+                { $match: { job: { $in: jobIds } } },
+                { $group: { _id: '$job', count: { $sum: 1 } } },
+            ]),
+            JobView.aggregate([
+                { $match: { job: { $in: jobIds } } },
+                { $group: { _id: '$job', count: { $sum: 1 } } },
+            ]),
         ]);
 
         applications.forEach((application) => {
@@ -484,11 +493,41 @@ export const getEmployerJobStatistics = async (req, res) => {
             { jobViews: 0, jobApplied: 0 },
         );
 
+        const applicationCountMap = new Map(
+            applicationCounts.map((item) => [String(item._id), Number(item.count) || 0]),
+        );
+        const viewCountMap = new Map(
+            viewCounts.map((item) => [String(item._id), Number(item.count) || 0]),
+        );
+
+        const topJobs = jobs
+            .map((job) => {
+                const jobId = String(job._id);
+                return {
+                    _id: job._id,
+                    title: job.title || 'Untitled job',
+                    location: job.location || 'Location not specified',
+                    applicants: applicationCountMap.get(jobId) || 0,
+                    viewed: viewCountMap.get(jobId) || 0,
+                    status: job.isClosed ? 'closed' : 'active',
+                };
+            })
+            .sort((first, second) => {
+                const firstScore = first.viewed + first.applicants;
+                const secondScore = second.viewed + second.applicants;
+                if (secondScore !== firstScore) return secondScore - firstScore;
+                if (second.applicants !== first.applicants) return second.applicants - first.applicants;
+                if (second.viewed !== first.viewed) return second.viewed - first.viewed;
+                return first.title.localeCompare(second.title);
+            })
+            .slice(0, 5);
+
         return res.status(200).json({
             success: true,
             range,
             buckets: buckets.map(({ label, jobViews, jobApplied }) => ({ label, jobViews, jobApplied })),
             totals,
+            topJobs,
         });
     } catch (error) {
         console.log(error);

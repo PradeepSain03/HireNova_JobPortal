@@ -40,6 +40,7 @@ const EMPTY_STATS = {
 const EMPTY_JOB_STATS = {
     buckets: [],
     totals: { jobViews: 0, jobApplied: 0 },
+    topJobs: [],
 };
 
 const getApplicantName = (applicant) => {
@@ -175,6 +176,7 @@ const EmployerDashboard = () => {
                         jobViews: Number(res.data.totals?.jobViews) || 0,
                         jobApplied: Number(res.data.totals?.jobApplied) || 0,
                     },
+                    topJobs: Array.isArray(res.data.topJobs) ? res.data.topJobs : [],
                 });
             } catch (error) {
                 if (!cancelled) {
@@ -229,6 +231,7 @@ const EmployerDashboard = () => {
 
     const showViews = activeTab === 'overview' || activeTab === 'views';
     const showApplied = activeTab === 'overview' || activeTab === 'applied';
+    const topJobs = jobStats.topJobs;
     const visibleInterviewCandidates = interviewCandidates.slice(0, 5);
 
     return (
@@ -416,6 +419,7 @@ const EmployerDashboard = () => {
                             </div>
                         )}
                     </div>
+
                 </article>
 
                 {/* Interview Candidates */}
@@ -492,6 +496,87 @@ const EmployerDashboard = () => {
                                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
                             </Link>
                         </Button>
+                    </div>
+                </article>
+            </section>
+
+            {/* Top Performing Job Listings */}
+            <section className="mt-6" aria-label="Top performing job listings">
+                <article className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 className="text-lg font-semibold">Top Performing Job Listings</h2>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                Your best listings ranked by views and applications.
+                            </p>
+                        </div>
+                        <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+                            Top 5
+                        </span>
+                    </div>
+
+                    <div className="mt-4 overflow-x-auto rounded-xl border border-border">
+                        <table className="w-full min-w-[560px] text-left text-sm">
+                            <thead className="border-b border-border bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+                                <tr>
+                                    <th className="px-4 py-3 font-semibold">Job Title</th>
+                                    <th className="px-4 py-3 font-semibold">Location</th>
+                                    <th className="px-4 py-3 text-center font-semibold">Applicants</th>
+                                    <th className="px-4 py-3 text-center font-semibold">Viewed</th>
+                                    <th className="px-4 py-3 font-semibold">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border">
+                                {isStatsLoading && topJobs.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                                            <span className="inline-flex items-center gap-2" role="status">
+                                                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                                Loading top jobs…
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ) : topJobs.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                                            No job listings yet.
+                                        </td>
+                                    </tr>
+                                ) : topJobs.map((job) => (
+                                    <tr
+                                        key={job._id}
+                                        className={cn(
+                                            'transition-colors hover:bg-muted/30',
+                                            isStatsLoading && 'opacity-60',
+                                        )}
+                                    >
+                                        <td className="px-4 py-3 font-medium">
+                                            <Link
+                                                to={`/employer/jobs/${job._id}/applicants`}
+                                                className="hover:text-primary hover:underline"
+                                            >
+                                                {job.title}
+                                            </Link>
+                                        </td>
+                                        <td className="px-4 py-3 text-muted-foreground">{job.location}</td>
+                                        <td className="px-4 py-3 text-center font-medium">{job.applicants}</td>
+                                        <td className="px-4 py-3 text-center font-medium">{job.viewed}</td>
+                                        <td className="px-4 py-3">
+                                            <span
+                                                className={cn(
+                                                    'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize',
+                                                    job.status === 'closed'
+                                                        ? 'bg-destructive/10 text-destructive'
+                                                        : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+                                                )}
+                                            >
+                                                {job.status}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
                     </div>
                 </article>
             </section>
