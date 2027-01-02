@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
     ArrowLeft,
+    Bookmark,
     Briefcase,
     CalendarClock,
     ClipboardList,
@@ -22,6 +23,7 @@ const sidebarLinks = [
     { to: '/employer/post-job', label: 'Post a Job', icon: PlusCircle },
     { to: '/employer/jobs', label: 'Jobs', icon: ClipboardList },
     { to: '/employer/interviews', label: 'Interviews', icon: CalendarClock },
+    { to: '/employer/talent-bookmarks', label: 'Talent Bookmarks', icon: Bookmark },
     { to: '/employer/contact', label: 'Get in Touch', icon: Mail },
 ];
 

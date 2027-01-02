@@ -5,6 +5,8 @@ import {
     ArrowLeft,
     BadgeCheck,
     Ban,
+    Bookmark,
+    BookmarkCheck,
     Briefcase,
     CalendarClock,
     CheckCircle2,
@@ -309,6 +311,11 @@ const EmployerApplicants = () => {
     const [dialogView, setDialogView] = useState('details');
     const [isScheduling, setIsScheduling] = useState(false);
     const [cancellingId, setCancellingId] = useState('');
+    const [savedApplicantIds, setSavedApplicantIds] = useState([]);
+    const [bookmarkTarget, setBookmarkTarget] = useState(null);
+    const [isSavingBookmark, setIsSavingBookmark] = useState(false);
+    const [isBookmarkSuccessOpen, setIsBookmarkSuccessOpen] = useState(false);
+    const [savedCandidateName, setSavedCandidateName] = useState('');
     const [interviewForm, setInterviewForm] = useState({
         date: '',
         time: '',
@@ -400,8 +407,13 @@ const EmployerApplicants = () => {
                 setError('');
                 const res = await api.get(`${APPLICATION_API_END_POINT}/${jobId}/applicants`);
                 if (cancelled) return;
-                if (res.data?.job) setApplicants(res.data.job);
-                else if (res.data?.success === false) throw new Error(res.data?.message || 'Unable to load applicants.');
+                if (res.data?.job) {
+                    setApplicants(res.data.job);
+                    const savedIds = Array.isArray(res.data.savedApplicantIds)
+                        ? res.data.savedApplicantIds.map((id) => String(id))
+                        : [];
+                    setSavedApplicantIds(savedIds);
+                } else if (res.data?.success === false) throw new Error(res.data?.message || 'Unable to load applicants.');
                 else if (res.data?.succees === false) throw new Error(res.data?.message || 'Unable to load applicants.');
             } catch (fetchError) {
                 if (!cancelled) setError(fetchError.message || 'Unable to load applicants.');
@@ -534,6 +546,40 @@ const EmployerApplicants = () => {
             toast.error(scheduleError.message || 'Unable to schedule interview.');
         } finally {
             setIsScheduling(false);
+        }
+    };
+
+    const handleBookmarkDialogChange = (open) => {
+        if (!open && isSavingBookmark) return;
+        if (!open) setBookmarkTarget(null);
+    };
+
+    const handleConfirmBookmark = async () => {
+        if (!bookmarkTarget?._id || isSavingBookmark) return;
+        const candidateName = getApplicantName(bookmarkTarget.applicant);
+        const candidateId = String(bookmarkTarget.applicant?._id || '');
+
+        try {
+            setIsSavingBookmark(true);
+            const res = await api.post(`${APPLICATION_API_END_POINT}/employer/bookmarks`, {
+                applicationId: bookmarkTarget._id,
+            });
+            if (!res.data?.success) throw new Error(res.data?.message || 'Unable to save candidate.');
+
+            const savedId = String(res.data?.bookmark?.applicant?._id || candidateId);
+            if (savedId) {
+                setSavedApplicantIds((current) => (
+                    current.includes(savedId) ? current : [...current, savedId]
+                ));
+            }
+            setSavedCandidateName(candidateName);
+            setBookmarkTarget(null);
+            setIsBookmarkSuccessOpen(true);
+            toast.success(res.data.message || 'Candidate saved successfully.');
+        } catch (bookmarkError) {
+            toast.error(bookmarkError.message || 'Unable to save candidate.');
+        } finally {
+            setIsSavingBookmark(false);
         }
     };
 
@@ -1053,6 +1099,7 @@ const EmployerApplicants = () => {
                                                 <th className="px-4 py-3 font-semibold">Contact</th>
                                                 <th className="px-4 py-3 font-semibold">Date</th>
                                                 <th className="px-4 py-3 font-semibold">Status</th>
+                                                <th className="px-4 py-3 text-center font-semibold">Saved</th>
                                                 <th className="px-4 py-3 text-center font-semibold ">Action</th>
                                             </tr>
                                         </thead>
@@ -1064,6 +1111,8 @@ const EmployerApplicants = () => {
                                                 const isUpdating = updatingId === item._id;
                                                 const isReviewed = isApplicationReviewed(item);
                                                 const applicantName = getApplicantName(applicant);
+                                                const applicantId = String(applicant?._id || '');
+                                                const isSaved = Boolean(applicantId) && savedApplicantIds.includes(applicantId);
 
                                                 return (
                                                     <tr key={item._id} className="align-top">
@@ -1102,6 +1151,31 @@ const EmployerApplicants = () => {
                                                                     </span>
                                                                 ) : null}
                                                             </div>
+                                                        </td>
+                                                        <td className="px-4 py-4 text-center">
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                                size="icon"
+                                                                className={cn(
+                                                                    'h-8 w-8 disabled:cursor-default disabled:opacity-100',
+                                                                    isSaved
+                                                                        ? 'border-primary/40 bg-primary/10 text-primary disabled:border-primary/40 disabled:bg-primary/10 disabled:text-primary'
+                                                                        : 'text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary',
+                                                                )}
+                                                                title={isSaved ? 'Saved in Talent Bookmarks' : 'Save candidate for future'}
+                                                                aria-label={isSaved
+                                                                    ? `${applicantName} is saved in Talent Bookmarks`
+                                                                    : `Save ${applicantName} to Talent Bookmarks`}
+                                                                disabled={isSaved}
+                                                                onClick={() => setBookmarkTarget(item)}
+                                                            >
+                                                                {isSaved ? (
+                                                                    <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
+                                                                ) : (
+                                                                    <Bookmark className="h-4 w-4" aria-hidden="true" />
+                                                                )}
+                                                            </Button>
                                                         </td>
                                                         <td className="px-4 py-4 text-right">
                                                             <Button
@@ -1210,6 +1284,117 @@ const EmployerApplicants = () => {
                             </>
                         )
                     ) : null}
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={Boolean(bookmarkTarget)} onOpenChange={handleBookmarkDialogChange}>
+                <DialogContent className="max-w-md">
+                    {bookmarkTarget ? (() => {
+                        const targetApplicant = bookmarkTarget.applicant || {};
+                        const targetName = getApplicantName(targetApplicant);
+                        return (
+                            <>
+                                <DialogHeader>
+                                    <DialogTitle className="flex items-center gap-2.5">
+                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                            <Bookmark className="h-4 w-4" aria-hidden="true" />
+                                        </span>
+                                        Save candidate
+                                    </DialogTitle>
+                                    <DialogDescription>
+                                        Keep this candidate profile for future opportunities.
+                                    </DialogDescription>
+                                </DialogHeader>
+
+                                <div className="space-y-4">
+                                    <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/20 p-3">
+                                        <Avatar className="h-11 w-11 shrink-0 border border-border bg-primary/10">
+                                            {targetApplicant?.profile?.profilePhoto ? (
+                                                <AvatarImage src={targetApplicant.profile.profilePhoto} alt="" className="object-cover" />
+                                            ) : null}
+                                            <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
+                                                {getInitials(targetName)}
+                                            </AvatarFallback>
+                                        </Avatar>
+                                        <div className="min-w-0">
+                                            <p className="truncate font-semibold text-foreground">{targetName}</p>
+                                            <p className="truncate text-xs text-muted-foreground">
+                                                {targetApplicant.email || 'Email not specified'}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <p className="text-sm leading-relaxed text-muted-foreground">
+                                        Are you sure you want to save{' '}
+                                        <span className="font-semibold text-foreground">{targetName}</span>
+                                        {' '}in Talent Bookmarks for future opportunities?
+                                    </p>
+
+                                    <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() => setBookmarkTarget(null)}
+                                            disabled={isSavingBookmark}
+                                        >
+                                            Cancel
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            className="gap-2"
+                                            onClick={handleConfirmBookmark}
+                                            disabled={isSavingBookmark}
+                                        >
+                                            {isSavingBookmark ? (
+                                                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                            ) : (
+                                                <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
+                                            )}
+                                            Yes, Save Candidate
+                                        </Button>
+                                    </div>
+                                </div>
+                            </>
+                        );
+                    })() : null}
+                </DialogContent>
+            </Dialog>
+
+            <Dialog
+                open={isBookmarkSuccessOpen}
+                onOpenChange={(open) => setIsBookmarkSuccessOpen(open)}
+            >
+                <DialogContent className="max-w-md">
+                    <div className="flex flex-col items-center px-2 pb-2 pt-3 text-center">
+                        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-success/10 text-success">
+                            <CheckCircle2 className="h-8 w-8" aria-hidden="true" />
+                        </span>
+                        <DialogTitle className="mt-4 text-xl">Candidate saved successfully</DialogTitle>
+                        <DialogDescription className="mt-2">
+                            <span className="font-semibold text-foreground">{savedCandidateName || 'The candidate'}</span>
+                            {' '}has been saved to Talent Bookmarks for future opportunities.
+                        </DialogDescription>
+
+                        <div className="mt-6 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
+                            <Button
+                                asChild
+                                className="gap-2"
+                                onClick={() => setIsBookmarkSuccessOpen(false)}
+                            >
+                                <Link to="/employer/talent-bookmarks">
+                                    <Bookmark className="h-4 w-4" aria-hidden="true" />
+                                    Talent Bookmarks
+                                </Link>
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setIsBookmarkSuccessOpen(false)}
+                            >
+                                Close
+                            </Button>
+                        </div>
+                    </div>
                 </DialogContent>
             </Dialog>
         </>

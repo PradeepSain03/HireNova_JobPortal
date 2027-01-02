@@ -1,6 +1,7 @@
 import { Application } from "../models/application.model.js";
 import { Job } from "../models/job.model.js";
 import { JobView } from "../models/jobView.model.js";
+import { TalentBookmark } from "../models/talentBookmark.model.js";
 import { User } from "../models/user.model.js";
 import { getProfileCompletion } from "../utils/profileCompletion.js";
 
@@ -142,8 +143,15 @@ export const getApplicants = async (req,res) => {
                 success:false
             })
         };
+
+        const savedBookmarks = req.id
+            ? await TalentBookmark.find({ employer: req.id }).select('applicant').lean()
+            : [];
+        const savedApplicantIds = savedBookmarks.map((bookmark) => String(bookmark.applicant));
+
         return res.status(200).json({
             job, 
+            savedApplicantIds,
             success:true,
             succees:true
         });
@@ -664,6 +672,134 @@ export const getEmployerJobStatistics = async (req, res) => {
         console.log(error);
         return res.status(500).json({
             message: error.message || 'Unable to load job statistics.',
+            success: false,
+        });
+    }
+};
+
+const TALENT_BOOKMARK_POPULATE = [
+    {
+        path: 'applicant',
+        select: '-password',
+    },
+    {
+        path: 'job',
+        select: 'title location',
+    },
+];
+
+export const getTalentBookmarks = async (req, res) => {
+    try {
+        const bookmarks = await TalentBookmark.find({ employer: req.id })
+            .sort({ createdAt: -1 })
+            .populate(TALENT_BOOKMARK_POPULATE)
+            .lean();
+
+        return res.status(200).json({
+            success: true,
+            total: bookmarks.length,
+            bookmarks,
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            message: error.message || 'Unable to load talent bookmarks.',
+            success: false,
+        });
+    }
+};
+
+export const saveTalentBookmark = async (req, res) => {
+    try {
+        const { applicationId } = req.body || {};
+        if (!applicationId) {
+            return res.status(400).json({
+                message: 'Application id is required.',
+                success: false,
+            });
+        }
+
+        const application = await Application.findById(applicationId);
+        if (!application) {
+            return res.status(404).json({
+                message: 'Application not found.',
+                success: false,
+            });
+        }
+
+        if (!(await isEmployerJobOwner(application, req.id))) {
+            return res.status(403).json({
+                message: 'You are not allowed to save candidates for this job.',
+                success: false,
+            });
+        }
+
+        let bookmark = await TalentBookmark.findOne({
+            employer: req.id,
+            applicant: application.applicant,
+        });
+        let alreadySaved = false;
+
+        if (bookmark) {
+            alreadySaved = true;
+        } else {
+            bookmark = await TalentBookmark.create({
+                employer: req.id,
+                applicant: application.applicant,
+                job: application.job,
+                application: application._id,
+            });
+        }
+
+        const populatedBookmark = await TalentBookmark.findById(bookmark._id)
+            .populate(TALENT_BOOKMARK_POPULATE)
+            .lean();
+
+        return res.status(alreadySaved ? 200 : 201).json({
+            message: alreadySaved
+                ? 'Candidate is already saved in Talent Bookmarks.'
+                : 'Candidate saved successfully.',
+            success: true,
+            alreadySaved,
+            bookmark: populatedBookmark,
+        });
+    } catch (error) {
+        console.log(error);
+        if (error?.code === 11000) {
+            return res.status(200).json({
+                message: 'Candidate is already saved in Talent Bookmarks.',
+                success: true,
+                alreadySaved: true,
+            });
+        }
+        return res.status(500).json({
+            message: error.message || 'Unable to save candidate.',
+            success: false,
+        });
+    }
+};
+
+export const removeTalentBookmark = async (req, res) => {
+    try {
+        const bookmark = await TalentBookmark.findOneAndDelete({
+            _id: req.params.id,
+            employer: req.id,
+        });
+        if (!bookmark) {
+            return res.status(404).json({
+                message: 'Saved candidate not found.',
+                success: false,
+            });
+        }
+
+        return res.status(200).json({
+            message: 'Candidate removed from Talent Bookmarks.',
+            success: true,
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            message: error.message || 'Unable to remove saved candidate.',
             success: false,
         });
     }

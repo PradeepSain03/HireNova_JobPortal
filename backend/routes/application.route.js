@@ -8,6 +8,9 @@ import {
     getEmployerDashboard,
     getEmployerInterviews,
     getEmployerJobStatistics,
+    getTalentBookmarks,
+    removeTalentBookmark,
+    saveTalentBookmark,
     scheduleInterview,
     updateStatus,
 } from "../controllers/application.controller.js";
@@ -19,6 +22,10 @@ router.route("/get").get(isAuthenticated, getAppliedJobs);
 router.route("/employer/dashboard").get(isAuthenticated, getEmployerDashboard);
 router.route("/employer/job-statistics").get(isAuthenticated, getEmployerJobStatistics);
 router.route("/employer/interviews").get(isAuthenticated, getEmployerInterviews);
+router.route("/employer/bookmarks")
+    .get(isAuthenticated, getTalentBookmarks)
+    .post(isAuthenticated, saveTalentBookmark);
+router.route("/employer/bookmarks/:id").delete(isAuthenticated, removeTalentBookmark);
 router.route("/:id/applicants").get(isAuthenticated, getApplicants);
 router.route("/status/:id/update").post(isAuthenticated, updateStatus);
 router.route("/interview/:id/schedule").post(isAuthenticated, scheduleInterview);
