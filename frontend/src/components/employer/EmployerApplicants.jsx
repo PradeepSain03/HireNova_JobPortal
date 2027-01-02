@@ -69,6 +69,21 @@ const getInterviewStatus = (interview) => {
     return 'scheduled';
 };
 
+const getInterviewStatusMeta = (interview) => {
+    const status = getInterviewStatus(interview);
+    if (!status) return null;
+    if (status === 'cancelled') {
+        return { label: 'Interview Cancelled', className: 'bg-destructive/10 text-destructive' };
+    }
+    if (status === 'completed') {
+        return { label: 'Interview Completed', className: 'bg-success/10 text-success' };
+    }
+    if (interview?.rescheduledAt) {
+        return { label: 'Interview Rescheduled', className: 'bg-warning/10 text-warning' };
+    }
+    return { label: 'Interview Scheduled', className: 'bg-info/10 text-info' };
+};
+
 const PAGE_SIZE = 8;
 const EMPTY_APPLICATIONS = [];
 
@@ -1045,6 +1060,7 @@ const EmployerApplicants = () => {
                                             {paginatedApplications.map((item) => {
                                                 const applicant = item?.applicant || {};
                                                 const status = String(item.status || 'pending').toLowerCase();
+                                                const interviewMeta = getInterviewStatusMeta(item.interview);
                                                 const isUpdating = updatingId === item._id;
                                                 const isReviewed = isApplicationReviewed(item);
                                                 const applicantName = getApplicantName(applicant);
@@ -1073,7 +1089,19 @@ const EmployerApplicants = () => {
                                                         <td className="px-4 py-4 text-muted-foreground">{applicant.phoneNumber || 'Not specified'}</td>
                                                         <td className="px-4 py-4 text-muted-foreground">{formatDate(item.createdAt || applicant.createdAt)}</td>
                                                         <td className="px-4 py-4">
-                                                            <StatusBadge status={status} />
+                                                            <div className="flex flex-col items-start gap-1.5">
+                                                                <StatusBadge status={status} />
+                                                                {interviewMeta ? (
+                                                                    <span
+                                                                        className={cn(
+                                                                            'inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold',
+                                                                            interviewMeta.className,
+                                                                        )}
+                                                                    >
+                                                                        {interviewMeta.label}
+                                                                    </span>
+                                                                ) : null}
+                                                            </div>
                                                         </td>
                                                         <td className="px-4 py-4 text-right">
                                                             <Button

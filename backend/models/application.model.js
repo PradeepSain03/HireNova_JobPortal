@@ -35,6 +35,10 @@ const interviewSchema = new mongoose.Schema({
         enum: ['scheduled', 'completed', 'cancelled'],
         default: 'scheduled'
     },
+    rescheduledAt: {
+        type: Date,
+        default: null
+    },
     cancelledAt: {
         type: Date,
         default: null

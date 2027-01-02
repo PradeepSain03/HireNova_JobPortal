@@ -325,12 +325,16 @@ export const scheduleInterview = async (req, res) => {
             });
         }
 
+        const previousInterviewStatus = getInterviewDisplayStatus(application.interview);
+        const isRescheduling = Boolean(application.interview?.scheduledAt) && previousInterviewStatus !== 'cancelled';
+
         application.interview = {
             scheduledAt: parsedDate,
             mode: normalizedMode,
             location: normalizedLocation,
             notes: normalizedNotes,
             status: 'scheduled',
+            rescheduledAt: isRescheduling ? new Date() : null,
             cancelledAt: null
         };
         await application.save();

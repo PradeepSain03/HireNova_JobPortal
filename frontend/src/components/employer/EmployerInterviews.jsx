@@ -100,6 +100,19 @@ const normalizeUrl = (value = '') => {
 
 const isWebLink = (value = '') => /^(https?:\/\/|www\.)/i.test(String(value).trim());
 
+const truncateLink = (value = '', maxWords = 10, maxChars = 70) => {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    const words = raw.split(/\s+/);
+    let result = words.length > maxWords
+        ? `${words.slice(0, maxWords).join(' ')}...`
+        : raw;
+    if (result.length > maxChars) {
+        result = `${result.slice(0, maxChars).trimEnd()}...`;
+    }
+    return result;
+};
+
 const formatInterviewDate = (value) => {
     if (!value) return 'Date not set';
     const date = new Date(value);
@@ -616,20 +629,23 @@ const EmployerInterviews = () => {
                                                                 {interview.mode || 'Not specified'}
                                                             </span>
                                                         </td>
-                                                        <td className="max-w-[230px] px-4 py-4 text-muted-foreground">
+                                                        <td className="max-w-[240px] px-4 py-4 text-muted-foreground">
                                                             {location ? (
                                                                 isWebLink(location) ? (
                                                                     <a
                                                                         href={normalizeUrl(location)}
                                                                         target="_blank"
                                                                         rel="noopener noreferrer"
-                                                                        className="inline-flex items-center gap-1 break-all text-primary hover:underline"
+                                                                        title={location}
+                                                                        className="inline-flex max-w-full items-start gap-1 text-primary hover:underline"
                                                                     >
-                                                                        {location}
-                                                                        <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                                                        <span className="break-words">{truncateLink(location)}</span>
+                                                                        <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                                                                     </a>
                                                                 ) : (
-                                                                    <span className="break-words">{location}</span>
+                                                                    <span title={location} className="block break-words">
+                                                                        {truncateLink(location)}
+                                                                    </span>
                                                                 )
                                                             ) : (
                                                                 'Not specified'
@@ -650,19 +666,22 @@ const EmployerInterviews = () => {
                                                                 <Button
                                                                     type="button"
                                                                     variant="outline"
-                                                                    size="sm"
-                                                                    className="gap-1.5"
+                                                                    size="icon"
+                                                                    className="h-8 w-8"
+                                                                    title="View details"
+                                                                    aria-label={`View details for ${applicantName}`}
                                                                     onClick={() => setSelectedApplicationId(item._id)}
                                                                 >
                                                                     <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                                                                    View Details
                                                                 </Button>
                                                                 {interviewStatus === 'scheduled' ? (
                                                                     <Button
                                                                         type="button"
                                                                         variant="destructive"
-                                                                        size="sm"
-                                                                        className="gap-1.5"
+                                                                        size="icon"
+                                                                        className="h-8 w-8"
+                                                                        title="Cancel interview"
+                                                                        aria-label={`Cancel interview for ${applicantName}`}
                                                                         disabled={isCancelling}
                                                                         onClick={() => handleCancelInterview(item._id)}
                                                                     >
@@ -671,7 +690,6 @@ const EmployerInterviews = () => {
                                                                         ) : (
                                                                             <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                                                                         )}
-                                                                        Cancel
                                                                     </Button>
                                                                 ) : null}
                                                             </div>
