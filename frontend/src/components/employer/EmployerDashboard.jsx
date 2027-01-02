@@ -1,17 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
-import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
     ArrowRight,
     BadgeCheck,
+    BarChart3,
     Briefcase,
     CalendarClock,
     Eye,
+    LineChart as LineChartIcon,
     Loader2,
     Users,
     UserCheck,
 } from 'lucide-react';
+import {
+    Bar,
+    BarChart,
+    CartesianGrid,
+    Line,
+    LineChart,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis,
+} from 'recharts';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { Button } from '../ui/button';
 import useApi from '@/hooks/useApi';
@@ -24,10 +36,9 @@ const RANGE_OPTIONS = [
     { value: 'year', label: 'Year' },
 ];
 
-const TAB_OPTIONS = [
-    { value: 'overview', label: 'Overview' },
-    { value: 'views', label: 'Job View' },
-    { value: 'applied', label: 'Job Applied' },
+const CHART_TYPE_OPTIONS = [
+    { value: 'bar', label: 'Stacked Bar', icon: BarChart3 },
+    { value: 'line', label: 'Line', icon: LineChartIcon },
 ];
 
 const EMPTY_STATS = {
@@ -72,45 +83,58 @@ const formatInterviewDate = (value) => {
     });
 };
 
-const ChartBar = ({ value, maxValue, className, label }) => {
-    const safeValue = Number(value) || 0;
-    const safeMax = maxValue > 0 ? maxValue : 1;
-    const height = safeValue > 0 ? Math.max((safeValue / safeMax) * 100, 4) : 0;
+const AXIS_INTERVALS = 4;
+const NICE_STEP_VALUES = [1, 2, 3, 4, 5, 6, 8, 10];
+const VIEW_COLOR = '#f97316';
+const APPLIED_COLOR = 'hsl(var(--primary))';
+const CARD_COLOR = 'hsl(var(--card))';
+const CHART_GRID_COLOR = 'hsl(var(--border))';
+const CHART_AXIS_TICK = { fontSize: 11, fill: 'hsl(var(--muted-foreground))' };
+const CHART_TOOLTIP_STYLE = {
+    backgroundColor: '#0f172a',
+    border: 'none',
+    borderRadius: '0.5rem',
+    color: '#fff',
+    fontSize: '12px',
+    fontWeight: 600,
+    boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.25)',
+};
+const CHART_TOOLTIP_LABEL_STYLE = { color: '#fff', fontWeight: 600, marginBottom: '4px' };
+const CHART_TOOLTIP_ITEM_STYLE = { color: '#fff', padding: 0 };
 
-    return (
-        <div
-            className="group relative flex h-full w-full max-w-[24px] items-end justify-center"
-            title={`${label}: ${safeValue}`}
-        >
-            <div
-                className={cn('w-full rounded-t-md transition-all duration-500', className)}
-                style={{ height: `${Math.min(height, 100)}%` }}
-                aria-hidden="true"
-            />
-            <span
-                className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-foreground px-2 py-0.5 text-[10px] font-semibold text-background opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100"
-                style={{ bottom: `calc(${Math.min(height, 100)}% + 6px)` }}
-            >
-                {safeValue}
-            </span>
-            <span className="sr-only">{label}: {safeValue}</span>
-        </div>
-    );
+// Choose a clean whole-number step (e.g. 1, 3, 5, 30, 4000) so the five
+// axis labels are always round figures instead of odd values.
+const getNiceAxisMax = (maxValue) => {
+    const safeMax = Number(maxValue) || 0;
+    if (safeMax <= 0) return AXIS_INTERVALS;
+
+    const withHeadroom = safeMax * 1.2;
+    const rawStep = withHeadroom / AXIS_INTERVALS;
+    if (rawStep <= 1) return AXIS_INTERVALS;
+
+    const magnitude = 10 ** Math.floor(Math.log10(rawStep));
+    const normalized = rawStep / magnitude;
+    const niceStep = NICE_STEP_VALUES.find((step) => normalized <= step) ?? 10;
+    const step = Math.max(1, Math.round(niceStep * magnitude));
+    return step * AXIS_INTERVALS;
 };
 
-ChartBar.propTypes = {
-    value: PropTypes.number,
-    maxValue: PropTypes.number,
-    className: PropTypes.string,
-    label: PropTypes.string,
+const getAxisTicks = (axisMax) => (
+    Array.from({ length: AXIS_INTERVALS + 1 }, (_, index) => (axisMax / AXIS_INTERVALS) * index)
+);
+
+// Keep large axis values compact so the Y-axis never widens or breaks the chart.
+const formatAxisValue = (value) => {
+    const abs = Math.abs(value);
+    const compact = (number) => Number(number.toFixed(1)).toString();
+    if (abs >= 1_000_000_000_000) return `${compact(value / 1_000_000_000_000)}T`;
+    if (abs >= 1_000_000_000) return `${compact(value / 1_000_000_000)}B`;
+    if (abs >= 1_000_000) return `${compact(value / 1_000_000)}M`;
+    if (abs >= 1_000) return `${compact(value / 1_000)}K`;
+    return Math.round(value).toLocaleString();
 };
 
-ChartBar.defaultProps = {
-    value: 0,
-    maxValue: 1,
-    className: '',
-    label: '',
-};
+const formatTooltipValue = (value) => Number(value || 0).toLocaleString();
 
 const EmployerDashboard = () => {
     const { user } = useSelector((store) => store.auth);
@@ -123,7 +147,7 @@ const EmployerDashboard = () => {
     const [dashboardError, setDashboardError] = useState('');
 
     const [range, setRange] = useState('week');
-    const [activeTab, setActiveTab] = useState('overview');
+    const [chartType, setChartType] = useState('bar');
     const [jobStats, setJobStats] = useState(EMPTY_JOB_STATS);
     const [isStatsLoading, setIsStatsLoading] = useState(true);
     const [statsError, setStatsError] = useState('');
@@ -224,13 +248,24 @@ const EmployerDashboard = () => {
     ], [stats]);
 
     const buckets = jobStats.buckets;
-    const maxChartValue = useMemo(() => {
-        const values = buckets.flatMap((bucket) => [Number(bucket.jobViews) || 0, Number(bucket.jobApplied) || 0]);
-        return Math.max(1, ...values);
+    const maxStackedTotal = useMemo(() => {
+        const totals = buckets.map((bucket) => (Number(bucket.jobViews) || 0) + (Number(bucket.jobApplied) || 0));
+        return Math.max(0, ...totals);
     }, [buckets]);
+    const stackedAxisMax = useMemo(() => getNiceAxisMax(maxStackedTotal), [maxStackedTotal]);
+    const maxViews = useMemo(
+        () => Math.max(0, ...buckets.map((bucket) => Number(bucket.jobViews) || 0)),
+        [buckets],
+    );
+    const maxApplied = useMemo(
+        () => Math.max(0, ...buckets.map((bucket) => Number(bucket.jobApplied) || 0)),
+        [buckets],
+    );
+    const activeAxisMax = useMemo(
+        () => getNiceAxisMax(Math.max(maxViews, maxApplied)),
+        [maxViews, maxApplied],
+    );
 
-    const showViews = activeTab === 'overview' || activeTab === 'views';
-    const showApplied = activeTab === 'overview' || activeTab === 'applied';
     const topJobs = jobStats.topJobs;
     const visibleInterviewCandidates = interviewCandidates.slice(0, 5);
 
@@ -246,9 +281,7 @@ const EmployerDashboard = () => {
                         Manage companies, roles, and applicants for your hiring team.
                     </p>
                 </div>
-                <Button asChild className="rounded-xl">
-                    <Link to="/employer/post-job">Post new job</Link>
-                </Button>
+                
             </section>
 
             {dashboardError && (
@@ -281,9 +314,12 @@ const EmployerDashboard = () => {
 
             <section className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
                 {/* Job Statistics */}
-                <article className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
+                <article className="rounded-2xl border border-border bg-card p-3 shadow-sm">
+                    <div className="flex items-center justify-between gap-3 border-b border-border pb-2">
                         <h2 className="text-lg font-semibold">Job Statistics</h2>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                         <div
                             className="flex items-center gap-1 rounded-xl border border-border bg-muted/40 p-1"
                             role="group"
@@ -306,118 +342,192 @@ const EmployerDashboard = () => {
                                 </button>
                             ))}
                         </div>
-                    </div>
 
-                    <div className="mt-5 flex items-center gap-1 border-b border-border" role="tablist" aria-label="Job statistics views">
-                        {TAB_OPTIONS.map((tab) => (
-                            <button
-                                key={tab.value}
-                                type="button"
-                                role="tab"
-                                aria-selected={activeTab === tab.value}
-                                onClick={() => setActiveTab(tab.value)}
-                                className={cn(
-                                    'relative px-3 py-2 text-sm font-medium transition-colors',
-                                    activeTab === tab.value
-                                        ? 'text-primary'
-                                        : 'text-muted-foreground hover:text-foreground',
-                                )}
-                            >
-                                {tab.label}
-                                {activeTab === tab.value ? (
-                                    <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-primary" aria-hidden="true" />
-                                ) : null}
-                            </button>
-                        ))}
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-                            {showViews ? (
-                                <span className="inline-flex items-center gap-1.5">
-                                    <span className="h-2.5 w-2.5 rounded-sm bg-primary" aria-hidden="true" />
-                                    Job Views
-                                    <strong className="font-semibold text-foreground">{jobStats.totals.jobViews}</strong>
-                                </span>
-                            ) : null}
-                            {showApplied ? (
-                                <span className="inline-flex items-center gap-1.5">
-                                    <span className="h-2.5 w-2.5 rounded-sm bg-accent" aria-hidden="true" />
-                                    Job Applied
-                                    <strong className="font-semibold text-foreground">{jobStats.totals.jobApplied}</strong>
-                                </span>
-                            ) : null}
+                        <div
+                            className="flex items-center gap-1 rounded-xl border border-border bg-muted/40 p-1"
+                            role="group"
+                            aria-label="Chart type"
+                        >
+                            {CHART_TYPE_OPTIONS.map((option) => {
+                                const Icon = option.icon;
+                                const isActive = chartType === option.value;
+                                return (
+                                    <button
+                                        key={option.value}
+                                        type="button"
+                                        onClick={() => setChartType(option.value)}
+                                        aria-pressed={isActive}
+                                        aria-label={option.label}
+                                        title={option.label}
+                                        className={cn(
+                                            'inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors',
+                                            isActive
+                                                ? 'bg-primary text-primary-foreground shadow-sm'
+                                                : 'text-muted-foreground hover:text-foreground',
+                                        )}
+                                    >
+                                        <Icon className="h-4 w-4" aria-hidden="true" />
+                                    </button>
+                                );
+                            })}
                         </div>
-                        {isStatsLoading ? (
+                    </div>
+
+                    {isStatsLoading ? (
+                        <div className="mt-4 flex justify-end">
                             <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                                 Updating…
                             </span>
-                        ) : null}
-                    </div>
+                        </div>
+                    ) : null}
 
-                    <div className="mt-3 rounded-xl border border-border bg-muted/20 p-4">
+                    <div className="mt-2">
                         {statsError ? (
-                            <div className="flex h-60 items-center justify-center rounded-lg border border-destructive/30 bg-destructive/5 px-4 text-center text-sm text-destructive">
+                            <div className="mt-3 flex h-60 items-center justify-center rounded-xl border border-destructive/30 bg-destructive/5 px-4 text-center text-sm text-destructive">
                                 {statsError}
                             </div>
                         ) : isStatsLoading && buckets.length === 0 ? (
-                            <div className="flex h-60 items-center justify-center gap-2 text-sm text-muted-foreground" role="status">
+                            <div className="mt-3 flex h-60 items-center justify-center gap-2 rounded-xl border border-border bg-muted/20 text-sm text-muted-foreground" role="status">
                                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                                 Loading job statistics…
                             </div>
                         ) : (
-                            <div>
-                                <div className="relative h-56">
-                                    {[0, 25, 50, 75, 100].map((line) => (
-                                        <div
-                                            key={line}
-                                            className="pointer-events-none absolute inset-x-0 border-t border-border/60"
-                                            style={{ bottom: `${line}%` }}
-                                            aria-hidden="true"
-                                        />
-                                    ))}
-                                    <div className={cn(
-                                        'relative flex h-full items-end gap-2 transition-opacity duration-200 sm:gap-3',
-                                        isStatsLoading && 'opacity-50',
-                                    )}>
-                                        {buckets.map((bucket, index) => (
-                                            <div
-                                                key={`${bucket.label}-${index}`}
-                                                className="flex h-full min-w-0 flex-1 items-end justify-center gap-1"
-                                            >
-                                                {showViews ? (
-                                                    <ChartBar
-                                                        value={Number(bucket.jobViews) || 0}
-                                                        maxValue={maxChartValue}
-                                                        className="bg-primary"
-                                                        label={`${bucket.label} job views`}
-                                                    />
-                                                ) : null}
-                                                {showApplied ? (
-                                                    <ChartBar
-                                                        value={Number(bucket.jobApplied) || 0}
-                                                        maxValue={maxChartValue}
-                                                        className="bg-accent"
-                                                        label={`${bucket.label} job applied`}
-                                                    />
-                                                ) : null}
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                                <div className="mt-2 flex gap-2 sm:gap-3">
-                                    {buckets.map((bucket, index) => (
-                                        <span
-                                            key={`${bucket.label}-label-${index}`}
-                                            className="min-w-0 flex-1 truncate text-center text-[11px] font-medium text-muted-foreground"
+                            <div className={cn('h-72 w-full min-w-0 transition-opacity duration-200', isStatsLoading && 'opacity-50')}>
+                                <ResponsiveContainer width="100%" height="100%">
+                                    {chartType === 'line' ? (
+                                        <LineChart
+                                            data={buckets}
+                                            margin={{ top: 16, right: 12, left: 0, bottom: 4 }}
                                         >
-                                            {bucket.label}
-                                        </span>
-                                    ))}
-                                </div>
+                                            <CartesianGrid
+                                                vertical={false}
+                                                stroke={CHART_GRID_COLOR}
+                                                strokeDasharray="3 3"
+                                                strokeOpacity={0.7}
+                                            />
+                                            <XAxis
+                                                dataKey="label"
+                                                tickLine={false}
+                                                axisLine={false}
+                                                tick={CHART_AXIS_TICK}
+                                                tickMargin={8}
+                                                interval="preserveStartEnd"
+                                                minTickGap={12}
+                                            />
+                                            <YAxis
+                                                width={44}
+                                                domain={[0, activeAxisMax]}
+                                                ticks={getAxisTicks(activeAxisMax)}
+                                                tickLine={false}
+                                                axisLine={false}
+                                                tick={CHART_AXIS_TICK}
+                                                tickFormatter={formatAxisValue}
+                                                interval={0}
+                                            />
+                                            <Tooltip
+                                                cursor={{ stroke: CHART_GRID_COLOR, strokeWidth: 1 }}
+                                                contentStyle={CHART_TOOLTIP_STYLE}
+                                                labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                                                itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                                                wrapperStyle={{ outline: 'none' }}
+                                                formatter={(value, name) => [formatTooltipValue(value), name]}
+                                            />
+                                            <Line
+                                                type="monotone"
+                                                dataKey="jobViews"
+                                                name="Job View"
+                                                stroke={VIEW_COLOR}
+                                                strokeWidth={2.5}
+                                                dot={{ r: 4, fill: VIEW_COLOR, stroke: CARD_COLOR, strokeWidth: 2 }}
+                                                activeDot={{ r: 6, strokeWidth: 0 }}
+                                            />
+                                            <Line
+                                                type="monotone"
+                                                dataKey="jobApplied"
+                                                name="Job Applied"
+                                                stroke={APPLIED_COLOR}
+                                                strokeWidth={2.5}
+                                                dot={{ r: 4, fill: APPLIED_COLOR, stroke: CARD_COLOR, strokeWidth: 2 }}
+                                                activeDot={{ r: 6, strokeWidth: 0 }}
+                                            />
+                                        </LineChart>
+                                    ) : (
+                                        <BarChart
+                                            data={buckets}
+                                            margin={{ top: 16, right: 12, left: 0, bottom: 4 }}
+                                            barCategoryGap="24%"
+                                        >
+                                            <CartesianGrid
+                                                vertical={false}
+                                                stroke={CHART_GRID_COLOR}
+                                                strokeDasharray="3 3"
+                                                strokeOpacity={0.7}
+                                            />
+                                            <XAxis
+                                                dataKey="label"
+                                                tickLine={false}
+                                                axisLine={false}
+                                                tick={CHART_AXIS_TICK}
+                                                tickMargin={8}
+                                                interval="preserveStartEnd"
+                                                minTickGap={12}
+                                            />
+                                            <YAxis
+                                                width={44}
+                                                domain={[0, stackedAxisMax]}
+                                                ticks={getAxisTicks(stackedAxisMax)}
+                                                tickLine={false}
+                                                axisLine={false}
+                                                tick={CHART_AXIS_TICK}
+                                                tickFormatter={formatAxisValue}
+                                                interval={0}
+                                            />
+                                            <Tooltip
+                                                cursor={{ fill: 'hsl(var(--muted))', fillOpacity: 0.35 }}
+                                                contentStyle={CHART_TOOLTIP_STYLE}
+                                                labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                                                itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                                                wrapperStyle={{ outline: 'none' }}
+                                                formatter={(value, name) => [formatTooltipValue(value), name]}
+                                            />
+                                            <Bar
+                                                dataKey="jobApplied"
+                                                name="Job Applied"
+                                                stackId="statistics"
+                                                fill={APPLIED_COLOR}
+                                                stroke={CARD_COLOR}
+                                                strokeWidth={1.5}
+                                                maxBarSize={40}
+                                            />
+                                            <Bar
+                                                dataKey="jobViews"
+                                                name="Job View"
+                                                stackId="statistics"
+                                                fill={VIEW_COLOR}
+                                                stroke={CARD_COLOR}
+                                                strokeWidth={1.5}
+                                                radius={[6, 6, 0, 0]}
+                                                maxBarSize={40}
+                                            />
+                                        </BarChart>
+                                    )}
+                                </ResponsiveContainer>
                             </div>
                         )}
+
+                        {!statsError ? (
+                            <div className="mt-4 flex flex-wrap items-center gap-5 text-xs font-medium text-muted-foreground">
+                                <span className="inline-flex items-center gap-2">
+                                    <span className="h-3 w-3 rounded-sm bg-orange-500" aria-hidden="true" />
+                                    Job View
+                                </span>
+                                <span className="inline-flex items-center gap-2">
+                                    <span className="h-3 w-3 rounded-sm bg-primary" aria-hidden="true" />
+                                    Job Applied
+                                </span>
+                            </div>
+                        ) : null}
                     </div>
 
                 </article>
