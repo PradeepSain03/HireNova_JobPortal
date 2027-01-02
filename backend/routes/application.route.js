@@ -9,6 +9,7 @@ import {
     getEmployerInterviews,
     getEmployerJobStatistics,
     getTalentBookmarks,
+    markApplicationViewed,
     removeTalentBookmark,
     saveTalentBookmark,
     scheduleInterview,
@@ -28,6 +29,7 @@ router.route("/employer/bookmarks")
 router.route("/employer/bookmarks/:id").delete(isAuthenticated, removeTalentBookmark);
 router.route("/:id/applicants").get(isAuthenticated, getApplicants);
 router.route("/status/:id/update").post(isAuthenticated, updateStatus);
+router.route("/view/:id").post(isAuthenticated, markApplicationViewed);
 router.route("/interview/:id/schedule").post(isAuthenticated, scheduleInterview);
 router.route("/interview/:id/cancel").post(isAuthenticated, cancelInterview);
  

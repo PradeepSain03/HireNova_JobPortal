@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
     ArrowLeft,
@@ -170,8 +170,38 @@ const EmployerInterviews = () => {
     const [modeFilter, setModeFilter] = useState('all');
     const [currentPage, setCurrentPage] = useState(1);
     const [selectedApplicationId, setSelectedApplicationId] = useState('');
+    const viewedRequestsRef = useRef(new Set());
 
     const selectedCandidate = candidates.find((item) => item._id === selectedApplicationId) || null;
+
+    // The first time the candidate profile is opened, mark a pending application as viewed.
+    useEffect(() => {
+        if (!selectedApplicationId) return;
+        const applicationId = String(selectedApplicationId);
+        if (viewedRequestsRef.current.has(applicationId)) return;
+        viewedRequestsRef.current.add(applicationId);
+
+        const markViewed = async () => {
+            try {
+                const res = await api.post(`${APPLICATION_API_END_POINT}/view/${applicationId}`);
+                if (res.data?.success && res.data.updated) {
+                    setCandidates((current) => current.map((item) => (
+                        item._id === applicationId
+                            ? {
+                                ...item,
+                                status: res.data.status || 'viewed',
+                                viewedAt: res.data.viewedAt || item.viewedAt || null,
+                            }
+                            : item
+                    )));
+                }
+            } catch (viewError) {
+                viewedRequestsRef.current.delete(applicationId);
+            }
+        };
+
+        markViewed();
+    }, [api, selectedApplicationId]);
 
     const filteredCandidates = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();

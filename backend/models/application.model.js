@@ -58,8 +58,13 @@ const applicationSchema = new mongoose.Schema({
     },
     status:{
         type:String,
-        enum:['pending', 'reviewed', 'shortlisted', 'accepted', 'rejected', 'blocked'],
+        enum:['pending', 'viewed', 'reviewed', 'shortlisted', 'accepted', 'rejected', 'blocked'],
         default:'pending'
+    },
+    // Set the first time an employer opens this candidate's profile.
+    viewedAt: {
+        type: Date,
+        default: null
     },
     // Once an employer marks an application as reviewed, this timestamp stays set.
     reviewedAt: {

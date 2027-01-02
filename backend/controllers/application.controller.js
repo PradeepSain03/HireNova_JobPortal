@@ -160,7 +160,7 @@ export const getApplicants = async (req,res) => {
     }
 }
 
-const ALLOWED_APPLICATION_STATUSES = ['pending', 'reviewed', 'shortlisted', 'accepted', 'rejected', 'blocked'];
+const ALLOWED_APPLICATION_STATUSES = ['pending', 'viewed', 'reviewed', 'shortlisted', 'accepted', 'rejected', 'blocked'];
 const ALLOWED_INTERVIEW_MODES = ['Video Call', 'Phone Call', 'In Person'];
 
 const getInterviewDisplayStatus = (interview) => {
@@ -249,6 +249,54 @@ export const updateStatus = async (req,res) => {
         });
     }
 }
+
+export const markApplicationViewed = async (req, res) => {
+    try {
+        const applicationId = req.params.id;
+        const application = await Application.findById(applicationId);
+        if (!application) {
+            return res.status(404).json({
+                message: 'Application not found.',
+                success: false
+            });
+        }
+
+        if (!(await isEmployerJobOwner(application, req.id))) {
+            return res.status(403).json({
+                message: 'You are not allowed to view this candidate.',
+                success: false
+            });
+        }
+
+        // Only the first profile open of a pending application changes the status.
+        if (application.status === 'pending' && !application.viewedAt) {
+            application.status = 'viewed';
+            application.viewedAt = new Date();
+            await application.save();
+
+            return res.status(200).json({
+                message: 'Candidate marked as viewed.',
+                success: true,
+                updated: true,
+                status: application.status,
+                viewedAt: application.viewedAt
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            updated: false,
+            status: application.status,
+            viewedAt: application.viewedAt || null
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            message: error.message || 'Unable to mark candidate as viewed.',
+            success: false
+        });
+    }
+};
 
 export const scheduleInterview = async (req, res) => {
     try {
@@ -685,6 +733,10 @@ const TALENT_BOOKMARK_POPULATE = [
     {
         path: 'job',
         select: 'title location',
+    },
+    {
+        path: 'application',
+        select: 'status screeningAnswers createdAt',
     },
 ];
 

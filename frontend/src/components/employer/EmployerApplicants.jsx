@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -38,6 +38,7 @@ import { APPLICATION_API_END_POINT } from '@/utils/constant';
 
 const STATUS_BADGE_STYLES = {
     pending: 'bg-muted text-muted-foreground',
+    viewed: 'bg-accent/10 text-accent',
     reviewed: 'bg-info/10 text-info',
     shortlisted: 'bg-success/10 text-success',
     accepted: 'bg-success/10 text-success',
@@ -92,6 +93,7 @@ const EMPTY_APPLICATIONS = [];
 const STATUS_FILTER_OPTIONS = [
     { value: 'all', label: 'All Statuses' },
     { value: 'pending', label: 'Pending' },
+    { value: 'viewed', label: 'Viewed' },
     { value: 'reviewed', label: 'Reviewed' },
     { value: 'shortlisted', label: 'Shortlisted' },
     { value: 'rejected', label: 'Rejected' },
@@ -316,6 +318,7 @@ const EmployerApplicants = () => {
     const [isSavingBookmark, setIsSavingBookmark] = useState(false);
     const [isBookmarkSuccessOpen, setIsBookmarkSuccessOpen] = useState(false);
     const [savedCandidateName, setSavedCandidateName] = useState('');
+    const viewedRequestsRef = useRef(new Set());
     const [interviewForm, setInterviewForm] = useState({
         date: '',
         time: '',
@@ -389,6 +392,38 @@ const EmployerApplicants = () => {
         setDialogView('details');
         setSelectedApplicationId(applicationParam);
     }, [applicationParam, applications]);
+
+    // The first time an employer opens a pending candidate's profile, mark it as viewed.
+    useEffect(() => {
+        if (!selectedApplicationId) return;
+        const applicationId = String(selectedApplicationId);
+        if (viewedRequestsRef.current.has(applicationId)) return;
+        viewedRequestsRef.current.add(applicationId);
+
+        const markViewed = async () => {
+            try {
+                const res = await api.post(`${APPLICATION_API_END_POINT}/view/${applicationId}`);
+                if (res.data?.success && res.data.updated) {
+                    setApplicants((current) => ({
+                        ...(current || {}),
+                        applications: (current?.applications || []).map((item) => (
+                            item._id === applicationId
+                                ? {
+                                    ...item,
+                                    status: res.data.status || 'viewed',
+                                    viewedAt: res.data.viewedAt || item.viewedAt || new Date().toISOString(),
+                                }
+                                : item
+                        )),
+                    }));
+                }
+            } catch (viewError) {
+                viewedRequestsRef.current.delete(applicationId);
+            }
+        };
+
+        markViewed();
+    }, [api, selectedApplicationId]);
 
     const clearFilters = () => {
         setSearchQuery('');
