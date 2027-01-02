@@ -10,6 +10,7 @@ import {
     ChevronLeft,
     ChevronRight,
     ClipboardList,
+    Eye,
     Loader2,
     MapPin,
     Pencil,
@@ -428,7 +429,7 @@ const EmployerJobs = () => {
                         <div className={cn('transition-opacity', isLoading && 'opacity-60')} aria-busy={isLoading}>
                             <div className="mt-5 hidden overflow-hidden rounded-2xl border border-border bg-card shadow-sm md:block">
                                 <div className="overflow-x-auto">
-                                    <table className="w-full min-w-[1020px] border-collapse text-left text-sm">
+                                    <table className="w-full min-w-[1120px] border-collapse text-left text-sm">
                                         <thead className="border-b border-border bg-muted/50 text-[11px] uppercase tracking-wider text-muted-foreground">
                                             <tr>
                                                 <th scope="col" className="px-5 py-3.5 font-semibold">Role</th>
@@ -477,17 +478,33 @@ const EmployerJobs = () => {
                                                             </div>
                                                         </td>
                                                         <td className="px-5 py-4">
-                                                            <span
-                                                                className={cn(
-                                                                    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold',
-                                                                    applicantCount > 0
-                                                                        ? 'bg-primary/10 text-primary'
-                                                                        : 'bg-muted text-muted-foreground',
-                                                                )}
-                                                            >
-                                                                <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                                                                {applicantCount}
-                                                            </span>
+                                                            <div className="flex flex-wrap items-center gap-2">
+                                                                <span
+                                                                    className={cn(
+                                                                        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold',
+                                                                        applicantCount > 0
+                                                                            ? 'bg-primary/10 text-primary'
+                                                                            : 'bg-muted text-muted-foreground',
+                                                                    )}
+                                                                >
+                                                                    <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                    {applicantCount}
+                                                                </span>
+                                                                <Button
+                                                                    asChild
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    className="h-8 gap-1.5 px-2.5 text-xs"
+                                                                >
+                                                                    <Link
+                                                                        to={`/employer/jobs/${job._id}/applicants`}
+                                                                        aria-label={`View applicants for ${job.title || 'job'}`}
+                                                                    >
+                                                                        View Applicants
+                                                                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                    </Link>
+                                                                </Button>
+                                                            </div>
                                                         </td>
                                                         <td className="px-5 py-4">
                                                             <span className="flex items-center gap-1.5 whitespace-nowrap text-sm text-muted-foreground">
@@ -546,10 +563,18 @@ const EmployerJobs = () => {
                                                                         <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                                                                     )}
                                                                 </Button>
-                                                                <Button asChild size="sm" variant="outline" className="gap-1.5">
-                                                                    <Link to={`/employer/jobs/${job._id}/applicants`}>
-                                                                        View applicants
-                                                                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                <Button
+                                                                    asChild
+                                                                    size="icon"
+                                                                    variant="outline"
+                                                                    className="h-8 w-8"
+                                                                    title="View job details"
+                                                                >
+                                                                    <Link
+                                                                        to={`/employer/jobs/${job._id}/description`}
+                                                                        aria-label={`View details for ${job.title || 'job'}`}
+                                                                    >
+                                                                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                                                                     </Link>
                                                                 </Button>
                                                             </div>
@@ -613,17 +638,28 @@ const EmployerJobs = () => {
                                                 </span>
                                             </div>
 
-                                            <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-4">
-                                                <span
-                                                    className={cn(
-                                                        'inline-flex items-center gap-1.5 text-xs font-semibold',
-                                                        applicantCount > 0 ? 'text-primary' : 'text-muted-foreground',
-                                                    )}
-                                                >
-                                                    <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                                                    {applicantCount} {applicantCount === 1 ? 'applicant' : 'applicants'}
-                                                </span>
-                                                <div className="flex items-center gap-1.5">
+                                            <div className="mt-4 space-y-3 border-t border-border pt-4">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <span
+                                                        className={cn(
+                                                            'inline-flex items-center gap-1.5 text-xs font-semibold',
+                                                            applicantCount > 0 ? 'text-primary' : 'text-muted-foreground',
+                                                        )}
+                                                    >
+                                                        <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        {applicantCount} {applicantCount === 1 ? 'applicant' : 'applicants'}
+                                                    </span>
+                                                    <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs">
+                                                        <Link
+                                                            to={`/employer/jobs/${job._id}/applicants`}
+                                                            aria-label={`View applicants for ${job.title || 'job'}`}
+                                                        >
+                                                            View Applicants
+                                                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        </Link>
+                                                    </Button>
+                                                </div>
+                                                <div className="flex items-center justify-end gap-1.5">
                                                     <Button
                                                         asChild
                                                         size="icon"
@@ -654,10 +690,18 @@ const EmployerJobs = () => {
                                                             <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                                                         )}
                                                     </Button>
-                                                    <Button asChild size="sm" variant="outline" className="gap-1.5">
-                                                        <Link to={`/employer/jobs/${job._id}/applicants`}>
-                                                            View applicants
-                                                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                                    <Button
+                                                        asChild
+                                                        size="icon"
+                                                        variant="outline"
+                                                        className="h-8 w-8"
+                                                        title="View job details"
+                                                    >
+                                                        <Link
+                                                            to={`/employer/jobs/${job._id}/description`}
+                                                            aria-label={`View details for ${job.title || 'job'}`}
+                                                        >
+                                                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                                                         </Link>
                                                     </Button>
                                                 </div>

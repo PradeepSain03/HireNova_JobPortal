@@ -25,6 +25,7 @@ import EmployerCompanies from './components/employer/EmployerCompanies'
 import EmployerPostJob from './components/employer/EmployerPostJob'
 import EmployerContact from './components/employer/EmployerContact'
 import EmployerJobs from './components/employer/EmployerJobs'
+import EmployerJobDescription from './components/employer/EmployerJobDescription'
 import EmployerApplicants from './components/employer/EmployerApplicants'
 import EmployerInterviews from './components/employer/EmployerInterviews'
 import EmployerProtectedRoute from './components/employer/EmployerProtectedRoute'
@@ -118,6 +119,10 @@ const appRouter = createBrowserRouter([
       {
         path: "/employer/jobs",
         element: <EmployerProtectedRoute><EmployerWorkspaceLayout><EmployerJobs /></EmployerWorkspaceLayout></EmployerProtectedRoute>
+      },
+      {
+        path: "/employer/jobs/:id/description",
+        element: <EmployerProtectedRoute><EmployerWorkspaceLayout><EmployerJobDescription /></EmployerWorkspaceLayout></EmployerProtectedRoute>
       },
       {
         path: "/employer/jobs/:id/applicants",

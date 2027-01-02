@@ -19,6 +19,7 @@ const interviewSchema = new mongoose.Schema({
     mode: {
         type: String,
         enum: ['Video Call', 'Phone Call', 'In Person'],
+        required: true,
         default: 'Video Call'
     },
     location: {
@@ -28,6 +29,15 @@ const interviewSchema = new mongoose.Schema({
     notes: {
         type: String,
         default: ''
+    },
+    status: {
+        type: String,
+        enum: ['scheduled', 'completed', 'cancelled'],
+        default: 'scheduled'
+    },
+    cancelledAt: {
+        type: Date,
+        default: null
     }
 }, { _id: false });
 

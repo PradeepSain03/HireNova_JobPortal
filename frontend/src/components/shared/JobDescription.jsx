@@ -138,7 +138,7 @@ JobInformationItem.propTypes = {
 
 /* ------------------------------ component ------------------------------- */
 
-const JobDescription = () => {
+const JobDescription = ({ employerView = false }) => {
   const { singleJob } = useSelector((store) => store.job);
   const { user } = useSelector((store) => store.auth);
   const [isApplied, setIsApplied] = useState(false);
@@ -157,7 +157,7 @@ const JobDescription = () => {
 
   const handleBack = () => {
     if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
-    else navigate("/jobs");
+    else navigate(employerView ? "/employer/jobs" : "/jobs");
   };
 
   const profileCompletion = getProfileCompletion(user || {});
@@ -372,10 +372,10 @@ const JobDescription = () => {
             The requested job couldn’t be loaded.
           </p>
           <Link
-            to="/jobs"
+            to={employerView ? "/employer/jobs" : "/jobs"}
             className="mt-5 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
           >
-            Browse jobs
+            {employerView ? "Back to jobs" : "Browse jobs"}
           </Link>
         </div>
       </div>
@@ -466,31 +466,43 @@ const JobDescription = () => {
               </div>
             </div>
 
-            <Button
-              type="button"
-              onClick={isApplied ? undefined : applyJobHandler}
-              disabled={isApplied || isApplying || Boolean(user && !isProfileComplete)}
-              title={
-                user && !isProfileComplete
-                  ? `Complete your profile (${profileCompletion.percentage}%) before applying.`
-                  : undefined
-              }
-              className={cn(
-                "h-11 shrink-0 rounded-xl px-6 font-semibold",
-                isApplied
-                  ? "bg-muted text-muted-foreground hover:!bg-muted hover:!text-muted-foreground"
-                  : "bg-primary text-primary-foreground hover:!bg-primary/90 hover:!text-primary-foreground",
-              )}
-            >
-              {isApplied ? (
-                <Check className="h-4 w-4" aria-hidden="true" />
-              ) : null}
-              {isApplied
-                ? "Already Applied"
-                : isApplying
-                  ? "Applying…"
-                  : "Apply Now"}
-            </Button>
+            {employerView ? (
+              <Button
+                asChild
+                className="h-11 shrink-0 rounded-xl px-6 font-semibold"
+              >
+                <Link to={`/employer/jobs/${job?._id || jobId}/applicants`}>
+                  <Users className="mr-2 h-4 w-4" aria-hidden="true" />
+                  View Applicants
+                </Link>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={isApplied ? undefined : applyJobHandler}
+                disabled={isApplied || isApplying || Boolean(user && !isProfileComplete)}
+                title={
+                  user && !isProfileComplete
+                    ? `Complete your profile (${profileCompletion.percentage}%) before applying.`
+                    : undefined
+                }
+                className={cn(
+                  "h-11 shrink-0 rounded-xl px-6 font-semibold",
+                  isApplied
+                    ? "bg-muted text-muted-foreground hover:!bg-muted hover:!text-muted-foreground"
+                    : "bg-primary text-primary-foreground hover:!bg-primary/90 hover:!text-primary-foreground",
+                )}
+              >
+                {isApplied ? (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                ) : null}
+                {isApplied
+                  ? "Already Applied"
+                  : isApplying
+                    ? "Applying…"
+                    : "Apply Now"}
+              </Button>
+            )}
           </div>
         </section>
 
@@ -1025,6 +1037,10 @@ const JobDescription = () => {
       </Dialog>
     </article>
   );
+};
+
+JobDescription.propTypes = {
+  employerView: PropTypes.bool,
 };
 
 export default JobDescription;

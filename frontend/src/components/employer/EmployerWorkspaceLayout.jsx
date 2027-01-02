@@ -5,6 +5,7 @@ import { useSelector } from 'react-redux';
 import {
     ArrowLeft,
     Briefcase,
+    CalendarClock,
     ClipboardList,
     LayoutDashboard,
     Mail,
@@ -20,6 +21,7 @@ const sidebarLinks = [
     { to: '/employer/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/employer/post-job', label: 'Post a Job', icon: PlusCircle },
     { to: '/employer/jobs', label: 'Jobs', icon: ClipboardList },
+    { to: '/employer/interviews', label: 'Interviews', icon: CalendarClock },
     { to: '/employer/contact', label: 'Get in Touch', icon: Mail },
 ];
 

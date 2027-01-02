@@ -2,6 +2,7 @@ import express from "express";
 import isAuthenticated from "../middlewares/isAuthenticated.js";
 import {
     applyJob,
+    cancelInterview,
     getApplicants,
     getAppliedJobs,
     getEmployerDashboard,
@@ -21,6 +22,7 @@ router.route("/employer/interviews").get(isAuthenticated, getEmployerInterviews)
 router.route("/:id/applicants").get(isAuthenticated, getApplicants);
 router.route("/status/:id/update").post(isAuthenticated, updateStatus);
 router.route("/interview/:id/schedule").post(isAuthenticated, scheduleInterview);
+router.route("/interview/:id/cancel").post(isAuthenticated, cancelInterview);
  
 
 export default router;

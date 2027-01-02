@@ -155,6 +155,32 @@ export const getApplicants = async (req,res) => {
 const ALLOWED_APPLICATION_STATUSES = ['pending', 'reviewed', 'shortlisted', 'accepted', 'rejected', 'blocked'];
 const ALLOWED_INTERVIEW_MODES = ['Video Call', 'Phone Call', 'In Person'];
 
+const getInterviewDisplayStatus = (interview) => {
+    if (!interview?.scheduledAt) return null;
+    const storedStatus = String(interview.status || '').trim().toLowerCase();
+    if (storedStatus === 'cancelled') return 'cancelled';
+    if (storedStatus === 'completed') return 'completed';
+    const scheduledTime = new Date(interview.scheduledAt).getTime();
+    if (!Number.isNaN(scheduledTime) && scheduledTime <= Date.now()) return 'completed';
+    return 'scheduled';
+};
+
+const withInterviewStatus = (application) => {
+    if (!application?.interview) return application;
+    return {
+        ...application,
+        interview: {
+            ...application.interview,
+            status: getInterviewDisplayStatus(application.interview),
+        },
+    };
+};
+
+const isEmployerJobOwner = async (application, employerId) => {
+    const job = await Job.findById(application.job).select('created_by').lean();
+    return Boolean(job && String(job.created_by) === String(employerId));
+};
+
 export const updateStatus = async (req,res) => {
     try {
         const {status} = req.body;
@@ -219,7 +245,12 @@ export const updateStatus = async (req,res) => {
 export const scheduleInterview = async (req, res) => {
     try {
         const applicationId = req.params.id;
-        const { scheduledAt, mode = 'Video Call', location = '', notes = '' } = req.body || {};
+        const {
+            scheduledAt,
+            mode,
+            location,
+            notes,
+        } = req.body || {};
 
         if (!scheduledAt) {
             return res.status(400).json({
@@ -236,9 +267,38 @@ export const scheduleInterview = async (req, res) => {
             });
         }
 
-        if (!ALLOWED_INTERVIEW_MODES.includes(mode)) {
+        const normalizedMode = String(mode || '').trim();
+        if (!normalizedMode || !ALLOWED_INTERVIEW_MODES.includes(normalizedMode)) {
             return res.status(400).json({
-                message: 'Please select a valid interview mode.',
+                message: 'Interview mode is required and must be a valid option.',
+                success: false
+            });
+        }
+
+        const normalizedLocation = String(location || '').trim();
+        if (!normalizedLocation) {
+            return res.status(400).json({
+                message: 'Meeting link, location, or phone number is required.',
+                success: false
+            });
+        }
+        if (normalizedLocation.length > 300) {
+            return res.status(400).json({
+                message: 'Meeting link, location, or phone number must be 300 characters or fewer.',
+                success: false
+            });
+        }
+
+        const normalizedNotes = String(notes || '').trim();
+        if (!normalizedNotes) {
+            return res.status(400).json({
+                message: 'Interview notes are required.',
+                success: false
+            });
+        }
+        if (normalizedNotes.length > 1000) {
+            return res.status(400).json({
+                message: 'Interview notes must be 1000 characters or fewer.',
                 success: false
             });
         }
@@ -247,6 +307,13 @@ export const scheduleInterview = async (req, res) => {
         if (!application) {
             return res.status(404).json({
                 message: 'Application not found.',
+                success: false
+            });
+        }
+
+        if (!(await isEmployerJobOwner(application, req.id))) {
+            return res.status(403).json({
+                message: 'You are not allowed to schedule interviews for this job.',
                 success: false
             });
         }
@@ -260,16 +327,18 @@ export const scheduleInterview = async (req, res) => {
 
         application.interview = {
             scheduledAt: parsedDate,
-            mode,
-            location: String(location || '').trim().slice(0, 300),
-            notes: String(notes || '').trim().slice(0, 1000)
+            mode: normalizedMode,
+            location: normalizedLocation,
+            notes: normalizedNotes,
+            status: 'scheduled',
+            cancelledAt: null
         };
         await application.save();
 
         return res.status(200).json({
             message: 'Interview scheduled successfully.',
             success: true,
-            interview: application.interview
+            interview: withInterviewStatus(application.toObject()).interview
         });
     } catch (error) {
         console.log(error);
@@ -280,16 +349,73 @@ export const scheduleInterview = async (req, res) => {
     }
 }
 
+export const cancelInterview = async (req, res) => {
+    try {
+        const applicationId = req.params.id;
+        const application = await Application.findById(applicationId);
+        if (!application) {
+            return res.status(404).json({
+                message: 'Application not found.',
+                success: false
+            });
+        }
+
+        if (!(await isEmployerJobOwner(application, req.id))) {
+            return res.status(403).json({
+                message: 'You are not allowed to cancel interviews for this job.',
+                success: false
+            });
+        }
+
+        if (!application.interview?.scheduledAt) {
+            return res.status(400).json({
+                message: 'No interview is scheduled for this application.',
+                success: false
+            });
+        }
+
+        const currentStatus = getInterviewDisplayStatus(application.interview);
+        if (currentStatus === 'cancelled') {
+            return res.status(400).json({
+                message: 'This interview is already cancelled.',
+                success: false
+            });
+        }
+        if (currentStatus === 'completed') {
+            return res.status(400).json({
+                message: 'Completed interviews cannot be cancelled.',
+                success: false
+            });
+        }
+
+        application.interview.status = 'cancelled';
+        application.interview.cancelledAt = new Date();
+        await application.save();
+
+        return res.status(200).json({
+            message: 'Interview cancelled successfully.',
+            success: true,
+            interview: withInterviewStatus(application.toObject()).interview
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            message: error.message || 'Unable to cancel interview.',
+            success: false
+        });
+    }
+}
+
 /* --------------------------- employer dashboard --------------------------- */
 
 const INTERVIEW_CANDIDATE_POPULATE = [
     {
         path: 'applicant',
-        select: 'fullname lastName email profile.profilePhoto profile.designation',
+        select: '-password',
     },
     {
         path: 'job',
-        select: 'title',
+        select: 'title location',
     },
 ];
 
@@ -325,6 +451,7 @@ export const getEmployerDashboard = async (req, res) => {
         const interviewQuery = {
             job: { $in: jobIds },
             'interview.scheduledAt': { $ne: null },
+            'interview.status': { $ne: 'cancelled' },
         };
 
         const [totalCandidates, selected, hired, totalInterviews, interviewCandidates] = await Promise.all([
@@ -349,7 +476,7 @@ export const getEmployerDashboard = async (req, res) => {
                 hired,
             },
             totalInterviews,
-            interviewCandidates,
+            interviewCandidates: interviewCandidates.map(withInterviewStatus),
         });
     } catch (error) {
         console.log(error);
@@ -554,15 +681,18 @@ export const getEmployerInterviews = async (req, res) => {
         const candidates = await Application.find({
             job: { $in: jobIds },
             'interview.scheduledAt': { $ne: null },
+            'interview.status': { $ne: 'cancelled' },
         })
             .sort({ 'interview.scheduledAt': 1 })
             .populate(INTERVIEW_CANDIDATE_POPULATE)
             .lean();
 
+        const candidatesWithStatus = candidates.map(withInterviewStatus);
+
         return res.status(200).json({
             success: true,
-            total: candidates.length,
-            candidates,
+            total: candidatesWithStatus.length,
+            candidates: candidatesWithStatus,
         });
     } catch (error) {
         console.log(error);

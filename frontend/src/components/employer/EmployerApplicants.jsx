@@ -53,6 +53,22 @@ const CANDIDATE_ACTIONS = [
 
 const INTERVIEW_MODES = ['Video Call', 'Phone Call', 'In Person'];
 
+const INTERVIEW_STATUS_STYLES = {
+    scheduled: 'bg-info/10 text-info',
+    completed: 'bg-success/10 text-success',
+    cancelled: 'bg-destructive/10 text-destructive',
+};
+
+const getInterviewStatus = (interview) => {
+    if (!interview?.scheduledAt) return '';
+    const storedStatus = String(interview.status || '').trim().toLowerCase();
+    if (storedStatus === 'cancelled') return 'cancelled';
+    if (storedStatus === 'completed') return 'completed';
+    const scheduledTime = new Date(interview.scheduledAt).getTime();
+    if (!Number.isNaN(scheduledTime) && scheduledTime <= Date.now()) return 'completed';
+    return 'scheduled';
+};
+
 const PAGE_SIZE = 8;
 const EMPTY_APPLICATIONS = [];
 
@@ -277,6 +293,7 @@ const EmployerApplicants = () => {
     const [selectedApplicationId, setSelectedApplicationId] = useState('');
     const [dialogView, setDialogView] = useState('details');
     const [isScheduling, setIsScheduling] = useState(false);
+    const [cancellingId, setCancellingId] = useState('');
     const [interviewForm, setInterviewForm] = useState({
         date: '',
         time: '',
@@ -435,12 +452,13 @@ const EmployerApplicants = () => {
 
     const openScheduleView = () => {
         const existing = selectedApplication?.interview;
+        const isCancelled = getInterviewStatus(existing) === 'cancelled';
         setInterviewForm({
-            date: toDateInputValue(existing?.scheduledAt),
-            time: toTimeInputValue(existing?.scheduledAt),
-            mode: existing?.mode || 'Video Call',
-            location: existing?.location || '',
-            notes: existing?.notes || '',
+            date: isCancelled ? '' : toDateInputValue(existing?.scheduledAt),
+            time: isCancelled ? '' : toTimeInputValue(existing?.scheduledAt),
+            mode: !isCancelled && existing?.mode ? existing.mode : 'Video Call',
+            location: isCancelled ? '' : existing?.location || '',
+            notes: isCancelled ? '' : existing?.notes || '',
         });
         setDialogView('schedule');
     };
@@ -448,8 +466,24 @@ const EmployerApplicants = () => {
     const handleScheduleSubmit = async (event) => {
         event.preventDefault();
         if (!selectedApplication?._id || isScheduling) return;
+
+        const trimmedLocation = interviewForm.location.trim();
+        const trimmedNotes = interviewForm.notes.trim();
+
         if (!interviewForm.date || !interviewForm.time) {
-            toast.error('Please choose an interview date and time.');
+            toast.error('Interview date and time are required.');
+            return;
+        }
+        if (!INTERVIEW_MODES.includes(interviewForm.mode)) {
+            toast.error('Please select a valid interview mode.');
+            return;
+        }
+        if (!trimmedLocation) {
+            toast.error('Meeting link, location, or phone number is required.');
+            return;
+        }
+        if (!trimmedNotes) {
+            toast.error('Interview notes are required.');
             return;
         }
 
@@ -466,8 +500,8 @@ const EmployerApplicants = () => {
                 {
                     scheduledAt: scheduledDate.toISOString(),
                     mode: interviewForm.mode,
-                    location: interviewForm.location,
-                    notes: interviewForm.notes,
+                    location: trimmedLocation,
+                    notes: trimmedNotes,
                 },
             );
             if (!res.data?.success) throw new Error(res.data?.message || 'Unable to schedule interview.');
@@ -488,6 +522,35 @@ const EmployerApplicants = () => {
         }
     };
 
+    const handleCancelInterview = async (applicationId) => {
+        if (!applicationId || cancellingId) return;
+        try {
+            setCancellingId(applicationId);
+            const res = await api.post(`${APPLICATION_API_END_POINT}/interview/${applicationId}/cancel`);
+            if (!res.data?.success) throw new Error(res.data?.message || 'Unable to cancel interview.');
+            setApplicants((current) => ({
+                ...(current || {}),
+                applications: (current?.applications || []).map((item) => (
+                    item._id === applicationId
+                        ? {
+                            ...item,
+                            interview: {
+                                ...(item.interview || {}),
+                                ...(res.data.interview || {}),
+                                status: 'cancelled',
+                            },
+                        }
+                        : item
+                )),
+            }));
+            toast.success(res.data.message || 'Interview cancelled successfully.');
+        } catch (cancelError) {
+            toast.error(cancelError.message || 'Unable to cancel interview.');
+        } finally {
+            setCancellingId('');
+        }
+    };
+
     const renderCandidateDetails = (application) => {
         const applicant = application?.applicant || {};
         const profile = applicant.profile || {};
@@ -502,6 +565,8 @@ const EmployerApplicants = () => {
         const gender = multiValue(profile.gender);
         const languages = multiValue(profile.languages);
         const isUpdating = updatingId === application?._id;
+        const interviewStatus = getInterviewStatus(application?.interview);
+        const isCancelling = cancellingId === application?._id;
 
         return (
             <div className="space-y-4">
@@ -531,18 +596,57 @@ const EmployerApplicants = () => {
                     </div>
                 </div>
 
-                {application?.interview?.scheduledAt ? (
+                {application?.interview?.scheduledAt && interviewStatus !== 'cancelled' ? (
                     <section className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-                        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                            <CalendarClock className="h-4 w-4 text-primary" aria-hidden="true" />
-                            Scheduled interview
-                        </h3>
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                            <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                                <CalendarClock className="h-4 w-4 text-primary" aria-hidden="true" />
+                                Scheduled interview
+                            </h3>
+                            <span
+                                className={cn(
+                                    'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize',
+                                    INTERVIEW_STATUS_STYLES[interviewStatus],
+                                )}
+                            >
+                                {interviewStatus}
+                            </span>
+                        </div>
                         <dl className="mt-3 grid gap-4 sm:grid-cols-2">
                             <DetailField label="Date & time" value={formatDateTime(application.interview.scheduledAt)} />
                             <DetailField label="Mode" value={application.interview.mode} />
                             <DetailField label="Meeting link / location" value={application.interview.location} />
                             <DetailField label="Notes" value={application.interview.notes} />
                         </dl>
+                        {interviewStatus === 'scheduled' ? (
+                            <div className="mt-4 flex justify-end border-t border-primary/15 pt-3">
+                                <Button
+                                    type="button"
+                                    variant="destructive"
+                                    size="sm"
+                                    className="gap-1.5"
+                                    disabled={isCancelling}
+                                    onClick={() => handleCancelInterview(application._id)}
+                                >
+                                    {isCancelling ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                    ) : (
+                                        <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                    )}
+                                    Cancel Interview
+                                </Button>
+                            </div>
+                        ) : null}
+                    </section>
+                ) : interviewStatus === 'cancelled' ? (
+                    <section className="rounded-xl border border-destructive/20 bg-destructive/5 p-4">
+                        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                            <XCircle className="h-4 w-4 text-destructive" aria-hidden="true" />
+                            Interview cancelled
+                        </h3>
+                        <p className="mt-1.5 text-sm text-muted-foreground">
+                            This interview was cancelled. You can schedule a new interview for this candidate.
+                        </p>
                     </section>
                 ) : null}
 
@@ -661,7 +765,7 @@ const EmployerApplicants = () => {
                                     variant={action.variant}
                                     size="sm"
                                     className="gap-1.5"
-                                    disabled={isUpdating || isCurrentStatus || isReviewLocked}
+                                    disabled={isUpdating || isCancelling || isCurrentStatus || isReviewLocked}
                                     onClick={() => updateStatus(action.value, application._id)}
                                 >
                                     {isUpdating && pendingAction === action.value ? (
@@ -679,10 +783,13 @@ const EmployerApplicants = () => {
                                 type="button"
                                 size="sm"
                                 className="gap-1.5"
+                                disabled={isCancelling}
                                 onClick={openScheduleView}
                             >
                                 <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-                                {application?.interview?.scheduledAt ? 'Reschedule Interview' : 'Schedule Interview'}
+                                {application?.interview?.scheduledAt && interviewStatus !== 'cancelled'
+                                    ? 'Reschedule Interview'
+                                    : 'Schedule Interview'}
                             </Button>
                         ) : null}
                     </div>
@@ -703,13 +810,15 @@ const EmployerApplicants = () => {
                 <div className="rounded-xl border border-border bg-muted/20 p-4">
                     <p className="text-sm font-semibold text-foreground">{applicantName}</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        Choose the interview date, time, and mode for this shortlisted candidate.
+                        Fill in all interview details for this shortlisted candidate. All fields are required.
                     </p>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                        <Label htmlFor="interview-date">Interview date</Label>
+                        <Label htmlFor="interview-date">
+                            Interview date <span className="text-destructive" aria-hidden="true">*</span>
+                        </Label>
                         <Input
                             id="interview-date"
                             type="date"
@@ -719,7 +828,9 @@ const EmployerApplicants = () => {
                         />
                     </div>
                     <div className="space-y-1.5">
-                        <Label htmlFor="interview-time">Interview time</Label>
+                        <Label htmlFor="interview-time">
+                            Interview time <span className="text-destructive" aria-hidden="true">*</span>
+                        </Label>
                         <Input
                             id="interview-time"
                             type="time"
@@ -731,12 +842,15 @@ const EmployerApplicants = () => {
                 </div>
 
                 <div className="space-y-1.5">
-                    <Label htmlFor="interview-mode">Interview mode</Label>
+                    <Label htmlFor="interview-mode">
+                        Interview mode <span className="text-destructive" aria-hidden="true">*</span>
+                    </Label>
                     <select
                         id="interview-mode"
                         value={interviewForm.mode}
                         onChange={(event) => setInterviewForm((current) => ({ ...current, mode: event.target.value }))}
                         className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                        required
                     >
                         {INTERVIEW_MODES.map((mode) => (
                             <option key={mode} value={mode}>{mode}</option>
@@ -745,25 +859,33 @@ const EmployerApplicants = () => {
                 </div>
 
                 <div className="space-y-1.5">
-                    <Label htmlFor="interview-location">Meeting link, location, or phone number</Label>
+                    <Label htmlFor="interview-location">
+                        Meeting link, location, or phone number <span className="text-destructive" aria-hidden="true">*</span>
+                    </Label>
                     <Input
                         id="interview-location"
                         type="text"
                         value={interviewForm.location}
                         onChange={(event) => setInterviewForm((current) => ({ ...current, location: event.target.value }))}
                         placeholder="Add a meeting link, address, or contact number"
+                        maxLength={300}
+                        required
                     />
                 </div>
 
                 <div className="space-y-1.5">
-                    <Label htmlFor="interview-notes">Notes for the candidate</Label>
+                    <Label htmlFor="interview-notes">
+                        Notes for the candidate <span className="text-destructive" aria-hidden="true">*</span>
+                    </Label>
                     <textarea
                         id="interview-notes"
                         rows={3}
                         value={interviewForm.notes}
                         onChange={(event) => setInterviewForm((current) => ({ ...current, notes: event.target.value }))}
-                        placeholder="Optional instructions or preparation notes"
+                        placeholder="Enter instructions or preparation notes for the candidate"
+                        maxLength={1000}
                         className="flex min-h-[88px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                        required
                     />
                 </div>
 
