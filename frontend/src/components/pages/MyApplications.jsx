@@ -2,11 +2,9 @@ import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import Navbar from '../shared/Navbar';
 import AppliedJobTable from '../user/AppliedJobTable';
-import useGetAppliedJobs from '@/hooks/useGetAppliedJobs';
 
 const MyApplications = () => {
     const { user } = useSelector((store) => store.auth);
-    useGetAppliedJobs();
 
     return (
         <div>

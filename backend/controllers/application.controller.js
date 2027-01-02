@@ -134,31 +134,237 @@ export const applyJob = async (req, res) => {
         console.log(error);
     }
 };
-export const getAppliedJobs = async (req,res) => {
+const APPLIED_JOBS_DEFAULT_LIMIT = 6;
+const APPLIED_JOBS_MAX_LIMIT = 50;
+const APPLIED_JOBS_STATUS_FILTERS = [
+    'all', 'pending', 'viewed', 'reviewed', 'shortlisted', 'interview', 'accepted', 'rejected', 'blocked',
+];
+const APPLIED_JOBS_SORT_OPTIONS = [
+    'newest', 'oldest', 'job_az', 'job_za', 'company_az', 'company_za',
+];
+
+// Candidate-facing status. Internal recruiter state (e.g. bookmarks) is never exposed.
+const getUserApplicationStatus = (application) => {
+    const status = String(application?.status || 'pending').trim().toLowerCase();
+    if (status === 'blocked' || status === 'rejected') return 'rejected';
+    if (status === 'accepted') return 'accepted';
+
+    const interviewStatus = getInterviewDisplayStatus(application?.interview);
+    if (application?.interview?.scheduledAt && ['scheduled', 'completed'].includes(interviewStatus)) {
+        return 'interview';
+    }
+
+    if (status === 'shortlisted') return 'shortlisted';
+    if (status === 'reviewed') return 'reviewed';
+    if (status === 'viewed') return 'viewed';
+    return 'pending';
+};
+
+export const getAppliedJobs = async (req, res) => {
     try {
         const userId = req.id;
-        const application = await Application.find({applicant:userId}).sort({createdAt:-1}).populate({
-            path:'job',
-            options:{sort:{createdAt:-1}},
-            populate:{
-                path:'company',
-                options:{sort:{createdAt:-1}},
-            }
-        });
-        if(!application){
-            return res.status(404).json({
-                message:"No Applications",
-                success:false
-            })
+        const rawSearch = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 200) : '';
+        const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim().toLowerCase() : 'all';
+        const rawSort = typeof req.query.sort === 'string' ? req.query.sort.trim().toLowerCase() : 'newest';
+        const statusFilter = APPLIED_JOBS_STATUS_FILTERS.includes(rawStatus) ? rawStatus : 'all';
+        const sortBy = APPLIED_JOBS_SORT_OPTIONS.includes(rawSort) ? rawSort : 'newest';
+
+        const parsePositiveInt = (value, fallback) => {
+            const parsed = Number.parseInt(String(value ?? ''), 10);
+            return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
         };
+        const requestedPage = parsePositiveInt(req.query.page, 1);
+        const limit = Math.min(
+            parsePositiveInt(req.query.limit, APPLIED_JOBS_DEFAULT_LIMIT),
+            APPLIED_JOBS_MAX_LIMIT,
+        );
+
+        const [applications, candidate] = await Promise.all([
+            Application.find({ applicant: userId })
+                .sort({ createdAt: -1 })
+                .populate({
+                    path: 'job',
+                    select: 'title description requirements skills responsibilities internshipStartType internshipStartFrom internshipStartTo internshipDuration stipendType stipend freelanceCategory scopeOfWork completionTime completionTimeUnit freelanceBudget freelanceBudgetUnit salary incentive perks candidatePreferences experienceLevel position location jobType workMode opportunityType screeningQuestions isClosed closedAt createdAt company',
+                    populate: {
+                        path: 'company',
+                        select: 'name description logo location website industry employeeCount',
+                    },
+                })
+                .lean(),
+            User.findById(userId).select('-password').lean(),
+        ]);
+
+        // Build a safe, candidate-facing shape. Employer bookmarks are never queried or exposed here.
+        const normalizedApplications = applications.map((application) => {
+            const interview = application?.interview?.scheduledAt
+                ? {
+                    ...application.interview,
+                    status: getInterviewDisplayStatus(application.interview),
+                }
+                : null;
+            const job = application.job && typeof application.job === 'object'
+                ? {
+                    _id: application.job._id,
+                    title: application.job.title || 'Job',
+                    location: application.job.location || '',
+                    jobType: application.job.jobType || '',
+                    workMode: application.job.workMode || '',
+                    opportunityType: application.job.opportunityType || 'Job',
+                    salary: application.job.salary,
+                    description: application.job.description || '',
+                    requirements: Array.isArray(application.job.requirements) ? application.job.requirements : [],
+                    skills: Array.isArray(application.job.skills) ? application.job.skills : [],
+                    responsibilities: application.job.responsibilities || '',
+                    internshipStartType: application.job.internshipStartType || 'Immediately',
+                    internshipStartFrom: application.job.internshipStartFrom || null,
+                    internshipStartTo: application.job.internshipStartTo || null,
+                    internshipDuration: application.job.internshipDuration ?? null,
+                    stipendType: application.job.stipendType || '',
+                    stipend: application.job.stipend ?? 0,
+                    freelanceCategory: application.job.freelanceCategory || '',
+                    scopeOfWork: application.job.scopeOfWork || '',
+                    completionTime: application.job.completionTime ?? null,
+                    completionTimeUnit: application.job.completionTimeUnit || '',
+                    freelanceBudget: application.job.freelanceBudget ?? 0,
+                    freelanceBudgetUnit: application.job.freelanceBudgetUnit || '',
+                    experienceLevel: application.job.experienceLevel ?? null,
+                    position: application.job.position ?? null,
+                    perks: Array.isArray(application.job.perks) ? application.job.perks : [],
+                    candidatePreferences: Array.isArray(application.job.candidatePreferences)
+                        ? application.job.candidatePreferences
+                        : [],
+                    incentive: application.job.incentive || '',
+                    screeningQuestions: Array.isArray(application.job.screeningQuestions)
+                        ? application.job.screeningQuestions
+                        : [],
+                    isClosed: Boolean(application.job.isClosed),
+                    closedAt: application.job.closedAt || null,
+                    createdAt: application.job.createdAt,
+                    company: application.job.company && typeof application.job.company === 'object'
+                        ? {
+                            _id: application.job.company._id,
+                            name: application.job.company.name || 'Company',
+                            description: application.job.company.description || '',
+                            logo: application.job.company.logo || '',
+                            location: application.job.company.location || '',
+                            website: application.job.company.website || '',
+                            industry: Array.isArray(application.job.company.industry)
+                                ? application.job.company.industry
+                                : [],
+                            employeeCount: application.job.company.employeeCount || '',
+                        }
+                        : null,
+                }
+                : null;
+
+            return {
+                _id: application._id,
+                status: application.status || 'pending',
+                currentStatus: getUserApplicationStatus(application),
+                createdAt: application.createdAt,
+                updatedAt: application.updatedAt,
+                viewedAt: application.viewedAt || null,
+                reviewedAt: application.reviewedAt || null,
+                resume: normalizeResumeSnapshot(application.resume),
+                screeningAnswers: Array.isArray(application.screeningAnswers) ? application.screeningAnswers : [],
+                interview,
+                job,
+            };
+        });
+
+        const searchWords = rawSearch.toLowerCase().split(/\s+/).filter(Boolean);
+        const filteredApplications = normalizedApplications.filter((application) => {
+            if (statusFilter !== 'all' && application.currentStatus !== statusFilter) return false;
+            if (searchWords.length === 0) return true;
+
+            const searchableText = [
+                application.job?.title,
+                application.job?.company?.name,
+                application.job?.location,
+                application.job?.jobType,
+                application.job?.workMode,
+                application.job?.opportunityType,
+            ].map((value) => String(value || '').toLowerCase()).join(' ');
+
+            return searchWords.every((word) => searchableText.includes(word));
+        });
+
+        const compareText = (first, second) => String(first || '').localeCompare(
+            String(second || ''),
+            undefined,
+            { sensitivity: 'base' },
+        );
+        const getTimestamp = (value) => {
+            const timestamp = new Date(value || 0).getTime();
+            return Number.isNaN(timestamp) ? 0 : timestamp;
+        };
+
+        filteredApplications.sort((first, second) => {
+            if (sortBy === 'oldest') {
+                return getTimestamp(first.createdAt) - getTimestamp(second.createdAt);
+            }
+            if (sortBy === 'job_az') {
+                return compareText(first.job?.title, second.job?.title)
+                    || getTimestamp(second.createdAt) - getTimestamp(first.createdAt);
+            }
+            if (sortBy === 'job_za') {
+                return compareText(second.job?.title, first.job?.title)
+                    || getTimestamp(second.createdAt) - getTimestamp(first.createdAt);
+            }
+            if (sortBy === 'company_az') {
+                return compareText(first.job?.company?.name, second.job?.company?.name)
+                    || getTimestamp(second.createdAt) - getTimestamp(first.createdAt);
+            }
+            if (sortBy === 'company_za') {
+                return compareText(second.job?.company?.name, first.job?.company?.name)
+                    || getTimestamp(second.createdAt) - getTimestamp(first.createdAt);
+            }
+            return getTimestamp(second.createdAt) - getTimestamp(first.createdAt);
+        });
+
+        const totalApplications = filteredApplications.length;
+        const totalPages = Math.max(1, Math.ceil(totalApplications / limit));
+        const currentPage = Math.min(requestedPage, totalPages);
+        const startIndex = (currentPage - 1) * limit;
+        const paginatedApplications = filteredApplications.slice(startIndex, startIndex + limit);
+
         return res.status(200).json({
-            application,
-            success:true
-        })
+            success: true,
+            application: paginatedApplications,
+            applications: paginatedApplications,
+            candidate: candidate
+                ? {
+                    _id: candidate._id,
+                    fullname: candidate.fullname || '',
+                    lastName: candidate.lastName || '',
+                    email: candidate.email || '',
+                    phoneNumber: candidate.phoneNumber || '',
+                    profile: candidate.profile || {},
+                }
+                : null,
+            pagination: {
+                totalApplications,
+                totalPages,
+                currentPage,
+                page: currentPage,
+                limit,
+                hasNextPage: currentPage < totalPages,
+                hasPreviousPage: currentPage > 1,
+            },
+            filters: {
+                search: rawSearch,
+                status: statusFilter,
+                sort: sortBy,
+            },
+        });
     } catch (error) {
         console.log(error);
+        return res.status(500).json({
+            message: error.message || 'Unable to load your applications.',
+            success: false,
+        });
     }
-}
+};
 const normalizeResumeSnapshot = (resume) => {
     if (!resume || !resume.url) return null;
     return {
