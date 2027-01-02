@@ -902,10 +902,30 @@ export const getJobById = async (req, res) => {
         };
 
         // Track a view so employer dashboard "Job Statistics" can chart views over time.
-        // Tracking failures must never break the job detail response.
-        JobView.create({ job: job._id }).catch((viewError) => {
-            console.log("Failed to record job view:", viewError?.message || viewError);
-        });
+        // Each viewer is counted only once per job; employers viewing their own job
+        // do not inflate candidate views. Tracking failures never break the response.
+        const isOwner = req.id && String(job.created_by) === String(req.id);
+        if (!isOwner) {
+            const fallbackIp = req.ip
+                || req.socket?.remoteAddress
+                || req.headers?.['x-forwarded-for']
+                || 'unknown';
+            const viewerKey = req.id ? `user:${req.id}` : `guest:${String(fallbackIp).split(',')[0].trim()}`;
+
+            JobView.findOneAndUpdate(
+                { job: job._id, viewerKey },
+                {
+                    $setOnInsert: {
+                        job: job._id,
+                        viewer: req.id || null,
+                        viewerKey,
+                    },
+                },
+                { upsert: true, new: true, setDefaultsOnInsert: true }
+            ).catch((viewError) => {
+                console.log("Failed to record job view:", viewError?.message || viewError);
+            });
+        }
 
         return res.status(200).json({ job, success: true });
     } catch (error) {

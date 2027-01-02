@@ -19,7 +19,7 @@ const multiValue = (value) => {
     return trimValue(value).split(',').map((item) => item.trim()).filter(Boolean);
 };
 
-const getProfileResumes = (user) => {
+export const getProfileResumes = (user) => {
     const profile = user?.profile || {};
     if (Array.isArray(profile.resumes) && profile.resumes.length > 0) return profile.resumes;
     if (profile.resume) {

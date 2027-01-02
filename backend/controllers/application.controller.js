@@ -3,7 +3,7 @@ import { Job } from "../models/job.model.js";
 import { JobView } from "../models/jobView.model.js";
 import { TalentBookmark } from "../models/talentBookmark.model.js";
 import { User } from "../models/user.model.js";
-import { getProfileCompletion } from "../utils/profileCompletion.js";
+import { getProfileCompletion, getProfileResumes } from "../utils/profileCompletion.js";
 
 export const applyJob = async (req, res) => {
     try {
@@ -54,6 +54,39 @@ export const applyJob = async (req, res) => {
             })
         }
 
+        // The candidate selects exactly one resume for this application.
+        const availableResumes = getProfileResumes(user);
+        if (availableResumes.length === 0) {
+            return res.status(400).json({
+                message: "Please upload a resume before applying for jobs.",
+                success: false,
+            });
+        }
+
+        const rawResume = req.body?.resume;
+        const requestedResumeUrl = typeof rawResume === "string"
+            ? rawResume.trim()
+            : (rawResume && typeof rawResume === "object"
+                ? String(rawResume.url || rawResume.resumeUrl || "").trim()
+                : "");
+        const selectedResume = requestedResumeUrl
+            ? availableResumes.find((resume) => String(resume?.url || "").trim() === requestedResumeUrl)
+            : availableResumes[0];
+
+        if (!selectedResume?.url) {
+            return res.status(400).json({
+                message: "Selected resume not found in your profile. Please choose a valid resume.",
+                success: false,
+            });
+        }
+
+        const selectedResumeSnapshot = {
+            url: String(selectedResume.url).trim(),
+            originalName: String(selectedResume.originalName || selectedResume.name || "Resume").trim().slice(0, 255) || "Resume",
+            size: Number.isFinite(Number(selectedResume.size)) ? Number(selectedResume.size) : 0,
+            mimeType: typeof selectedResume.mimeType === "string" ? selectedResume.mimeType : "",
+        };
+
         // Validate screening question answers against the job's questions.
         const rawAnswers = Array.isArray(req.body?.screeningAnswers) ? req.body.screeningAnswers : [];
         const answerMap = new Map();
@@ -87,6 +120,7 @@ export const applyJob = async (req, res) => {
         const newApplication = await Application.create({
             job: jobId,
             applicant: userId,
+            resume: selectedResumeSnapshot,
             screeningAnswers,
         });
 
@@ -125,6 +159,75 @@ export const getAppliedJobs = async (req,res) => {
         console.log(error);
     }
 }
+const normalizeResumeSnapshot = (resume) => {
+    if (!resume || !resume.url) return null;
+    return {
+        url: String(resume.url).trim(),
+        originalName: String(resume.originalName || resume.name || 'Resume').trim() || 'Resume',
+        size: Number.isFinite(Number(resume.size)) ? Number(resume.size) : 0,
+        mimeType: typeof resume.mimeType === 'string' ? resume.mimeType : '',
+    };
+};
+
+const getSelectedResumeForApplication = (application, applicant) => {
+    const snapshot = normalizeResumeSnapshot(application?.resume);
+    if (snapshot) return snapshot;
+
+    // Backward compatibility for applications created before resume snapshots.
+    const profile = applicant?.profile || {};
+    const savedResumes = Array.isArray(profile.resumes) ? profile.resumes : [];
+    const firstSaved = savedResumes.find((resume) => resume?.url);
+    if (firstSaved) return normalizeResumeSnapshot(firstSaved);
+    if (profile.resume) {
+        return normalizeResumeSnapshot({
+            url: profile.resume,
+            originalName: profile.resumeOriginalName || 'Resume',
+        });
+    }
+    return null;
+};
+
+const sanitizeRecruiterApplicant = (applicant, selectedResume) => {
+    if (!applicant || typeof applicant !== 'object') return applicant;
+    const profile = applicant.profile && typeof applicant.profile === 'object'
+        ? { ...applicant.profile }
+        : {};
+    profile.resumes = selectedResume ? [selectedResume] : [];
+    profile.resume = selectedResume?.url || '';
+    profile.resumeOriginalName = selectedResume?.originalName || '';
+    return { ...applicant, profile };
+};
+
+const sanitizeRecruiterApplication = (application) => {
+    if (!application || typeof application !== 'object') return application;
+    const applicant = application.applicant && typeof application.applicant === 'object'
+        ? application.applicant
+        : null;
+    const selectedResume = getSelectedResumeForApplication(application, applicant);
+    const sanitized = { ...application, resume: selectedResume };
+    if (applicant) sanitized.applicant = sanitizeRecruiterApplicant(applicant, selectedResume);
+    return sanitized;
+};
+
+const sanitizeRecruiterBookmark = (bookmark) => {
+    if (!bookmark || typeof bookmark !== 'object') return bookmark;
+    const applicant = bookmark.applicant && typeof bookmark.applicant === 'object'
+        ? bookmark.applicant
+        : null;
+    const application = bookmark.application && typeof bookmark.application === 'object'
+        ? bookmark.application
+        : {};
+    const selectedResume = getSelectedResumeForApplication(application, applicant);
+    return {
+        ...bookmark,
+        resume: selectedResume,
+        application: bookmark.application && typeof bookmark.application === 'object'
+            ? { ...bookmark.application, resume: selectedResume }
+            : bookmark.application,
+        applicant: sanitizeRecruiterApplicant(applicant, selectedResume),
+    };
+};
+
 // admin dekhega kitna user ne apply kiya hai
 export const getApplicants = async (req,res) => {
     try {
@@ -149,8 +252,17 @@ export const getApplicants = async (req,res) => {
             : [];
         const savedApplicantIds = savedBookmarks.map((bookmark) => String(bookmark.applicant));
 
+        // Recruiters only receive the resume selected for this application.
+        const plainJob = typeof job.toObject === 'function' ? job.toObject() : job;
+        const sanitizedJob = {
+            ...plainJob,
+            applications: Array.isArray(plainJob.applications)
+                ? plainJob.applications.map((application) => sanitizeRecruiterApplication(application))
+                : [],
+        };
+
         return res.status(200).json({
-            job, 
+            job: sanitizedJob, 
             savedApplicantIds,
             success:true,
             succees:true
@@ -536,7 +648,9 @@ export const getEmployerDashboard = async (req, res) => {
                 hired,
             },
             totalInterviews,
-            interviewCandidates: interviewCandidates.map(withInterviewStatus),
+            interviewCandidates: interviewCandidates
+                .map(withInterviewStatus)
+                .map(sanitizeRecruiterApplication),
         });
     } catch (error) {
         console.log(error);
@@ -736,7 +850,7 @@ const TALENT_BOOKMARK_POPULATE = [
     },
     {
         path: 'application',
-        select: 'status screeningAnswers createdAt',
+        select: 'status screeningAnswers createdAt resume',
     },
 ];
 
@@ -747,10 +861,12 @@ export const getTalentBookmarks = async (req, res) => {
             .populate(TALENT_BOOKMARK_POPULATE)
             .lean();
 
+        const sanitizedBookmarks = bookmarks.map(sanitizeRecruiterBookmark);
+
         return res.status(200).json({
             success: true,
-            total: bookmarks.length,
-            bookmarks,
+            total: sanitizedBookmarks.length,
+            bookmarks: sanitizedBookmarks,
         });
     } catch (error) {
         console.log(error);
@@ -813,7 +929,7 @@ export const saveTalentBookmark = async (req, res) => {
                 : 'Candidate saved successfully.',
             success: true,
             alreadySaved,
-            bookmark: populatedBookmark,
+            bookmark: sanitizeRecruiterBookmark(populatedBookmark),
         });
     } catch (error) {
         console.log(error);
@@ -879,7 +995,9 @@ export const getEmployerInterviews = async (req, res) => {
             .populate(INTERVIEW_CANDIDATE_POPULATE)
             .lean();
 
-        const candidatesWithStatus = candidates.map(withInterviewStatus);
+        const candidatesWithStatus = candidates
+            .map(withInterviewStatus)
+            .map(sanitizeRecruiterApplication);
 
         return res.status(200).json({
             success: true,

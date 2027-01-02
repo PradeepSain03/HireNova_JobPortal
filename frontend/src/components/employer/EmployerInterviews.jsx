@@ -80,7 +80,9 @@ const multiValue = (value) => {
     return String(value).split(',').map((item) => item.trim()).filter(Boolean);
 };
 
-const getResumeList = (applicant) => {
+const getResumeList = (applicant, application) => {
+    const selectedResume = application?.resume;
+    if (selectedResume?.url) return [selectedResume];
     const savedResumes = Array.isArray(applicant?.profile?.resumes) ? applicant.profile.resumes : [];
     if (savedResumes.length > 0) return savedResumes;
     if (applicant?.profile?.resume) {
@@ -303,7 +305,7 @@ const EmployerInterviews = () => {
         const applicantName = getApplicantName(applicant);
         const interview = application?.interview || {};
         const interviewStatus = getInterviewStatus(interview);
-        const resumes = getResumeList(applicant);
+        const resumes = getResumeList(applicant, application);
         const screeningAnswers = Array.isArray(application?.screeningAnswers) ? application.screeningAnswers : [];
         const skills = multiValue(profile.skills);
         const languages = multiValue(profile.languages);
@@ -436,7 +438,7 @@ const EmployerInterviews = () => {
                 <section className="rounded-xl border border-border bg-muted/20 p-4">
                     <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                         <FileText className="h-4 w-4 text-primary" aria-hidden="true" />
-                        Resumes
+                        Resume
                     </h3>
                     {resumes.length > 0 ? (
                         <div className="mt-3 flex flex-wrap gap-2">

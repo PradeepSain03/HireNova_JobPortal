@@ -11,6 +11,25 @@ const screeningAnswerSchema = new mongoose.Schema({
     }
 }, { _id: false });
 
+const resumeSnapshotSchema = new mongoose.Schema({
+    url: {
+        type: String,
+        required: true
+    },
+    originalName: {
+        type: String,
+        default: 'Resume'
+    },
+    size: {
+        type: Number,
+        default: 0
+    },
+    mimeType: {
+        type: String,
+        default: ''
+    }
+}, { _id: false });
+
 const interviewSchema = new mongoose.Schema({
     scheduledAt: {
         type: Date,
@@ -69,6 +88,11 @@ const applicationSchema = new mongoose.Schema({
     // Once an employer marks an application as reviewed, this timestamp stays set.
     reviewedAt: {
         type: Date,
+        default: null
+    },
+    // Snapshot of the single resume the candidate chose for this application.
+    resume: {
+        type: resumeSnapshotSchema,
         default: null
     },
     screeningAnswers: [screeningAnswerSchema],
